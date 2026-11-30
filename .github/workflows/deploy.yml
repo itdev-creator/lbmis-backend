@@ -49,7 +49,7 @@ jobs:
       - uses: docker/setup-qemu-action@v3
         if: env.PLATFORM == 'linux/arm64'
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build and push app image
         uses: docker/build-push-action@v6
