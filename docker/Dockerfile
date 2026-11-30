@@ -21,7 +21,7 @@ COPY --from=vendor /app/vendor ./vendor
 RUN npm run build
 
 # ---- Application (PHP-FPM) ----
-FROM php:8.4-fpm-alpine AS app
+FROM php:8.6-fpm-alpine AS app
 COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions pdo_pgsql pgsql redis intl zip gd bcmath exif pcntl opcache
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
