@@ -20,6 +20,14 @@
                             {{ __('Outlets') }}
                         </flux:sidebar.item>
                     @endcan
+                    @can('openings.view')
+                        <flux:sidebar.item icon="clipboard-document-check" :href="route('tasks.mine')" :current="request()->routeIs('tasks.*')" wire:navigate>
+                            {{ __('My tasks') }}
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="rocket-launch" :href="route('openings.index')" :current="request()->routeIs('openings.*')" wire:navigate>
+                            {{ __('Openings') }}
+                        </flux:sidebar.item>
+                    @endcan
                     @can('subscription.view-own')
                         <flux:sidebar.item icon="credit-card" :href="route('subscription.show')" :current="request()->routeIs('subscription.*')" wire:navigate>
                             {{ __('My subscription') }}
@@ -27,7 +35,7 @@
                     @endcan
                 </flux:sidebar.group>
 
-                @canany(['users.manage', 'franchisees.view', 'plans.manage', 'departments.manage', 'payments.view'])
+                @canany(['users.manage', 'franchisees.view', 'plans.manage', 'departments.manage', 'payments.view', 'vendors.manage'])
                     <flux:sidebar.group :heading="__('Administration')" class="grid">
                         @can('franchisees.view')
                             <flux:sidebar.item icon="building-office-2" :href="route('admin.franchisees')" :current="request()->routeIs('admin.franchisees')" wire:navigate>
@@ -37,6 +45,11 @@
                         @can('users.manage')
                             <flux:sidebar.item icon="users" :href="route('admin.users')" :current="request()->routeIs('admin.users')" wire:navigate>
                                 {{ __('Users') }}
+                            </flux:sidebar.item>
+                        @endcan
+                        @can('vendors.manage')
+                            <flux:sidebar.item icon="wrench-screwdriver" :href="route('admin.vendors')" :current="request()->routeIs('admin.vendors')" wire:navigate>
+                                {{ __('Vendors') }}
                             </flux:sidebar.item>
                         @endcan
                         @can('payments.view')

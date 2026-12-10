@@ -67,7 +67,7 @@ new #[Title('Outlets')] class extends Component {
     {
         return Outlet::query()
             ->visibleTo($this->user())
-            ->with(['brand', 'franchisee'])
+            ->with(['brand', 'franchisee', 'opening'])
             ->when($this->search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->whereLike('code', "%{$this->search}%")
                 ->orWhereLike('name', "%{$this->search}%")
@@ -240,6 +240,11 @@ new #[Title('Outlets')] class extends Component {
                     <flux:table.cell>{{ $outlet->state ?? '—' }}</flux:table.cell>
                     <flux:table.cell>
                         <flux:badge size="sm" :color="$outlet->stage->color()">{{ $outlet->stage->label() }}</flux:badge>
+                        @if ($outlet->opening)
+                            @can('openings.view')
+                                <flux:link :href="route('openings.show', $outlet->opening)" wire:navigate class="ms-1 text-sm">{{ __('Opening') }}</flux:link>
+                            @endcan
+                        @endif
                     </flux:table.cell>
                     @can('outlets.manage')
                         <flux:table.cell class="text-end">

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\GkashController;
+use App\Http\Controllers\OpeningFileController;
 use App\Http\Controllers\PaymentRedirectController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Session\Middleware\StartSession;
@@ -25,6 +26,14 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
     Route::livewire('outlets', 'pages::outlets.index')
         ->middleware(['can:outlets.view', 'module:outlets'])
         ->name('outlets.index');
+
+    // Outlet openings (URS W1, W2). Each page also limits to outlets the user may see.
+    Route::middleware('can:openings.view')->group(function () {
+        Route::livewire('openings', 'pages::openings.index')->name('openings.index');
+        Route::livewire('openings/{opening}', 'pages::openings.show')->name('openings.show');
+        Route::get('opening-files/{file}', OpeningFileController::class)->name('openings.files.show');
+        Route::livewire('tasks', 'pages::tasks.mine')->name('tasks.mine');
+    });
 
     // Franchise owners: their plan and the modules it unlocks.
     Route::livewire('subscription', 'pages::subscription')
@@ -51,6 +60,10 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::livewire('plans', 'pages::admin.plans')
             ->middleware('can:plans.manage')
             ->name('plans');
+
+        Route::livewire('vendors', 'pages::admin.vendors')
+            ->middleware('can:vendors.manage')
+            ->name('vendors');
 
         Route::livewire('payments', 'pages::admin.payments')
             ->middleware('can:payments.view')

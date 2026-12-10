@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\EnsureModuleAccess;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Services\Gkash\GkashClient;
+use App\Services\Openings\TaskPermissions;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Support\Facades\Date;
@@ -22,6 +23,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Built from config/services.php (GKASH_* settings) when first needed.
         $this->app->bind(GkashClient::class, fn () => GkashClient::fromConfig());
+
+        // One per request, so it can remember which outlets the user may see.
+        $this->app->scoped(TaskPermissions::class);
     }
 
     /**

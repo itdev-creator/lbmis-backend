@@ -11,6 +11,7 @@ use App\Models\Outlet;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Models\Vendor;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Artisan;
@@ -31,7 +32,7 @@ class DatabaseSeeder extends Seeder
         }
 
         Artisan::call('lbmis:sync-permissions');
-        $this->call(DepartmentSeeder::class);
+        $this->call([DepartmentSeeder::class, OpeningTemplateSeeder::class]);
 
         $brand = Brand::query()->firstOrCreate(['name' => 'LaundryBar']);
 
@@ -54,6 +55,12 @@ class DatabaseSeeder extends Seeder
         Outlet::factory()->create([
             'brand_id' => $brand->id, 'type' => OutletType::JointVenture, 'stage' => OutletStage::Opening,
         ]);
+
+        // Planned outlets ready for "Start an opening", and a few vendors to assign jobs to.
+        Outlet::factory()->create(['brand_id' => $brand->id, 'stage' => OutletStage::Pipeline, 'opened_at' => null]);
+        Outlet::factory()->franchise($franchisee)->create(['brand_id' => $brand->id, 'stage' => OutletStage::Pipeline, 'opened_at' => null]);
+        Vendor::factory()->count(3)->create();
+        Vendor::factory()->create(['name' => 'Project in-house team', 'trade' => 'Renovation', 'is_internal' => true]);
 
         $ops = Department::query()->where('code', 'OPS')->first();
 

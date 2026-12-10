@@ -32,6 +32,8 @@ return [
                 'franchisees.view', 'franchisees.manage',
                 'subscriptions.manage',
                 'payments.view',
+                'openings.view', 'openings.manage', 'openings.work', 'openings.approve',
+                'machines.manage', 'vendors.manage',
             ],
         ],
         'admin-staff' => [
@@ -40,6 +42,8 @@ return [
             'permissions' => [
                 'outlets.view', 'outlets.manage',
                 'franchisees.view', 'franchisees.manage',
+                'openings.view', 'openings.manage', 'openings.work',
+                'machines.manage', 'vendors.manage',
             ],
         ],
         'staff' => [
@@ -47,6 +51,8 @@ return [
             'outlet_scope' => 'assigned',
             'permissions' => [
                 'outlets.view',
+                'openings.view', 'openings.work',
+                'machines.manage',
             ],
         ],
         'franchise-owner' => [
@@ -55,6 +61,7 @@ return [
             'permissions' => [
                 'outlets.view',
                 'subscription.view-own',
+                'openings.view',
             ],
         ],
     ],
@@ -74,7 +81,30 @@ return [
         'subscription.view-own' => 'View own subscription (franchise owners)',
         'payments.view' => 'View all payments and check their status with GKash',
         'payments.refund' => 'Refund payments through GKash',
+        'openings.view' => 'View outlet openings and their tasks (limited by outlet scope)',
+        'openings.manage' => 'Start openings, assign tasks and mark tasks not needed',
+        'openings.work' => 'Work on and complete opening tasks of their own department',
+        'openings.approve' => 'Give Management approvals in an opening, including go-live',
+        'machines.manage' => 'Add and edit the machines at an outlet',
+        'vendors.manage' => 'Manage vendors and in-house teams',
     ],
+
+    /*
+    | The stages of an outlet opening (URS W1 and W2). Each template task belongs to one.
+    */
+    'opening_phases' => [
+        1 => 'Approve and start',
+        2 => 'Premises and licences',
+        3 => 'Build',
+        4 => 'Fit-out',
+        5 => 'Audit and go-live',
+    ],
+
+    /*
+    | Where uploaded evidence (photos, documents) is stored. "documents" is a folder in the
+    | server's storage volume, which survives deploys. Point it at the Synology NAS later.
+    */
+    'documents_disk' => env('DOCUMENTS_DISK', 'documents'),
 
     /*
     | Automatic renewal of paid plans (charged with the card saved at the first payment).

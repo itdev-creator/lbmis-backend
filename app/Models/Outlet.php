@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\OutletStage;
 use App\Enums\OutletType;
+use Carbon\CarbonImmutable;
 use Database\Factories\OutletFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,7 +12,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * @property OutletType $type
+ * @property OutletStage $stage
+ * @property CarbonImmutable|null $opened_at
+ * @property CarbonImmutable|null $closed_at
+ */
 #[Fillable([
     'code', 'name', 'brand_id', 'type', 'franchisee_id', 'stage',
     'address', 'state', 'latitude', 'longitude', 'opened_at', 'closed_at',
@@ -57,6 +66,34 @@ class Outlet extends Model
     public function assignedUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class)->withTimestamps();
+    }
+
+    /**
+     * @return HasMany<Machine, $this>
+     */
+    public function machines(): HasMany
+    {
+        return $this->hasMany(Machine::class);
+    }
+
+    /**
+     * The opening project that took (or is taking) this outlet from Planned to Open.
+     *
+     * @return HasOne<Opening, $this>
+     */
+    public function opening(): HasOne
+    {
+        return $this->hasOne(Opening::class);
+    }
+
+    /**
+     * Machines counted for the branding fee: active laundry machines, a stacked unit counting as 2.
+     */
+    public function brandingUnits(): int
+    {
+        $machines = $this->relationLoaded('machines') ? $this->machines : $this->machines()->get();
+
+        return (int) $machines->sum(fn (Machine $machine) => $machine->brandingUnits());
     }
 
     /**
