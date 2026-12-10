@@ -38,6 +38,14 @@ return [
             'report' => false,
         ],
 
+        // Evidence and documents uploaded in LBMIS (config/lbmis.php documents_disk). Never public.
+        'documents' => [
+            'driver' => 'local',
+            'root' => storage_path('app/documents'),
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
