@@ -2,6 +2,10 @@
 
 namespace App\Enums;
 
+/**
+ * Shown to users as the URS lifecycle: Planned, Opening, Open, Exiting, Closed.
+ * The stored values are unchanged from Sprint 1.
+ */
 enum OutletStage: string
 {
     case Pipeline = 'pipeline';
@@ -14,11 +18,11 @@ enum OutletStage: string
     public function label(): string
     {
         return match ($this) {
-            self::Pipeline => 'Pipeline',
+            self::Pipeline => 'Planned',
             self::Opening => 'Opening',
-            self::Operating => 'Operating',
+            self::Operating => 'Open',
             self::Renewal => 'Renewal',
-            self::ExitReview => 'Exit review',
+            self::ExitReview => 'Exiting',
             self::Closed => 'Closed',
         };
     }

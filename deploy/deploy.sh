@@ -26,6 +26,9 @@ docker compose run --rm app php artisan migrate --force
 echo "==> Roles and permissions"
 docker compose run --rm app php artisan lbmis:sync-permissions
 
+echo "==> Departments and opening templates (only fills what is missing)"
+docker compose run --rm app php artisan db:seed --class=OpeningTemplateSeeder --force
+
 echo "==> Starting containers"
 docker compose up -d --remove-orphans
 
