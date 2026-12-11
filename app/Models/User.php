@@ -17,7 +17,7 @@ use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'phone', 'department_id', 'franchisee_id', 'is_active'])]
+#[Fillable(['name', 'email', 'username', 'password', 'phone', 'department_id', 'franchisee_id', 'is_active'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
@@ -88,27 +88,44 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return is_string($name) ? $name : null;
     }
 
+    /**
+     * The user's role record, with its label and outlet scope.
+     */
+    public function primaryRole(): ?Role
+    {
+        $role = $this->roles->first();
+
+        return $role instanceof Role ? $role : null;
+    }
+
     public function roleLabel(): string
     {
-        $role = $this->roleName();
-
-        return $role === null ? 'No role' : (string) config("lbmis.roles.{$role}.label", $role);
+        return $this->primaryRole()?->displayName() ?? 'No role';
     }
 
     /**
-     * Which outlets the user may see: all, assigned or owned (config/lbmis.php).
+     * Which outlets the user may see: all, assigned or owned (set per role on the Roles page).
      * A user with no role sees none.
      */
     public function outletScope(): string
     {
-        $role = $this->roleName();
+        return $this->primaryRole()->outlet_scope ?? 'none';
+    }
 
-        return $role === null ? 'none' : (string) config("lbmis.roles.{$role}.outlet_scope", 'none');
+    /**
+     * Turns an SSM number into the login ID form: capitals and digits only, so
+     * "202301012345 (1234567-A)" and "2023 0101 2345 (1234567A)" are the same login.
+     */
+    public static function loginIdFromSsm(?string $ssm): ?string
+    {
+        $id = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $ssm));
+
+        return $id === null || $id === '' ? null : $id;
     }
 
     public function isFranchiseOwner(): bool
     {
-        return $this->hasRole('franchise-owner');
+        return $this->hasRole(Role::FRANCHISE_OWNER);
     }
 
     /**

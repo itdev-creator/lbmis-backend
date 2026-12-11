@@ -251,6 +251,29 @@ class OpeningWorkflowTest extends TestCase
         $this->workflow->skip($this->task($opening, 'go-live'), $this->manager, 'no');
     }
 
+    public function test_finance_debtor_code_is_saved_on_the_outlet_and_must_be_unique(): void
+    {
+        $franchisee = Franchisee::factory()->create();
+        Outlet::factory()->franchise($franchisee)->create(['debtor_code' => '300-L001']);
+        $outlet = $this->plannedOutlet($franchisee);
+        $opening = $this->workflow->start($outlet, $this->manager);
+        $finance = $this->staffOf('FIN');
+        $this->workflow->complete($this->task($opening, 'tr-form'), $this->staffOf('SALES'), null, 'TR-0001',
+            [UploadedFile::fake()->create('tr.pdf', 100, 'application/pdf')]);
+
+        try {
+            $this->workflow->complete($this->task($opening, 'debtor-account'), $finance, null, '300-l001');
+            $this->fail('A debtor code used by another outlet should be refused.');
+        } catch (OpeningException) {
+            $this->assertSame(TaskStatus::Open, $this->task($opening, 'debtor-account')->status);
+        }
+
+        $this->workflow->complete($this->task($opening, 'debtor-account'), $finance, null, ' 300-l002 ');
+
+        // Same franchisee, a separate debtor account per outlet.
+        $this->assertSame('300-L002', $outlet->fresh()?->debtor_code);
+    }
+
     public function test_stacked_machines_count_twice_for_the_branding_fee(): void
     {
         $outlet = Outlet::factory()->create();

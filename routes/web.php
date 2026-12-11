@@ -45,6 +45,10 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
     Route::livewire('payments/{cartId}', 'pages::payments.result')->name('payments.result');
 
     Route::prefix('admin')->name('admin.')->group(function () {
+        Route::livewire('roles', 'pages::admin.roles')
+            ->middleware('can:roles.manage')
+            ->name('roles');
+
         Route::livewire('users', 'pages::admin.users')
             ->middleware('can:users.manage')
             ->name('users');

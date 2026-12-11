@@ -4,6 +4,8 @@ use App\Enums\SubscriptionStatus;
 use App\Models\Franchisee;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Services\Franchisees\OwnerAccountException;
+use App\Services\Franchisees\OwnerAccounts;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -30,7 +32,6 @@ new #[Title('Franchisees')] class extends Component {
     public string $email = '';
     public string $phone = '';
     public string $address = '';
-    public string $autocount_debtor_code = '';
     public bool $is_active = true;
 
     // Plan form
@@ -55,7 +56,7 @@ new #[Title('Franchisees')] class extends Component {
             ->when($this->search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->whereLike('company_name', "%{$this->search}%")
                 ->orWhereLike('contact_name', "%{$this->search}%")
-                ->orWhereLike('autocount_debtor_code', "%{$this->search}%")))
+                ->orWhereLike('registration_no', "%{$this->search}%")))
             ->orderBy('company_name')
             ->paginate(25);
     }
@@ -73,7 +74,7 @@ new #[Title('Franchisees')] class extends Component {
     {
         Gate::authorize('franchisees.manage');
         $this->resetValidation();
-        $this->reset(['editingId', 'company_name', 'registration_no', 'contact_name', 'email', 'phone', 'address', 'autocount_debtor_code', 'is_active']);
+        $this->reset(['editingId', 'company_name', 'registration_no', 'contact_name', 'email', 'phone', 'address', 'is_active']);
 
         if ($id !== null) {
             $franchisee = Franchisee::query()->findOrFail($id);
@@ -84,37 +85,73 @@ new #[Title('Franchisees')] class extends Component {
             $this->email = (string) $franchisee->email;
             $this->phone = (string) $franchisee->phone;
             $this->address = (string) $franchisee->address;
-            $this->autocount_debtor_code = (string) $franchisee->autocount_debtor_code;
             $this->is_active = $franchisee->is_active;
         }
 
         Flux::modal('franchisee-form')->show();
     }
 
-    public function save(): void
+    public function save(OwnerAccounts $accounts): void
     {
         Gate::authorize('franchisees.manage');
+        $isNew = $this->editingId === null;
 
         $validated = $this->validate([
             'company_name' => ['required', 'string', 'max:255'],
-            'registration_no' => ['nullable', 'string', 'max:50'],
+            // New companies need both: the owner's login is made from them.
+            'registration_no' => [$isNew ? 'required' : 'nullable', 'string', 'max:50', Rule::unique('franchisees', 'registration_no')->ignore($this->editingId)],
             'contact_name' => ['nullable', 'string', 'max:255'],
-            'email' => ['nullable', 'email', 'max:255'],
+            'email' => [$isNew ? 'required' : 'nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:1000'],
-            'autocount_debtor_code' => ['nullable', 'string', 'max:30', Rule::unique('franchisees', 'autocount_debtor_code')->ignore($this->editingId)],
             'is_active' => ['boolean'],
+        ], [
+            'registration_no.required' => __('The SSM number is the owner\'s login ID.'),
+            'email.required' => __('The owner\'s login email goes here.'),
         ]);
 
         // Empty text fields are stored as NULL.
         $data = array_map(fn ($value) => $value === '' ? null : $value, $validated);
 
-        $franchisee = $this->editingId !== null ? Franchisee::query()->findOrFail($this->editingId) : new Franchisee;
+        $franchisee = $isNew ? new Franchisee : Franchisee::query()->findOrFail($this->editingId);
+        $oldSsm = $franchisee->registration_no;
         $franchisee->fill($data)->save();
 
         Flux::modal('franchisee-form')->close();
-        Flux::toast(variant: 'success', text: __('Franchisee saved.'));
         unset($this->franchisees);
+
+        if (! $isNew) {
+            $accounts->updateLoginId($franchisee, $oldSsm);
+            Flux::toast(variant: 'success', text: __('Franchisee saved.'));
+
+            return;
+        }
+
+        try {
+            $owner = $accounts->createAndInvite($franchisee);
+            Flux::toast(variant: 'success', text: __('Franchisee saved. Login details sent to :email.', ['email' => $owner->email]));
+        } catch (OwnerAccountException $e) {
+            Flux::toast(variant: 'warning', text: __('Franchisee saved, but no login was made: :reason', ['reason' => $e->getMessage()]));
+        }
+    }
+
+    /**
+     * Makes the owner's login if it is missing, or sends a new set-password link.
+     */
+    public function sendLogin(int $id, OwnerAccounts $accounts): void
+    {
+        Gate::authorize('franchisees.manage');
+        $franchisee = Franchisee::query()->findOrFail($id);
+
+        try {
+            $owner = $accounts->createAndInvite($franchisee);
+        } catch (OwnerAccountException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+
+            return;
+        }
+
+        Flux::toast(variant: 'success', text: __('Login details sent to :email.', ['email' => $owner->email]));
     }
 
     public function choosePlan(int $id): void
@@ -180,7 +217,7 @@ new #[Title('Franchisees')] class extends Component {
         @endcan
     </div>
 
-    <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search company, contact or debtor code')" class="max-w-md" />
+    <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search company, contact or SSM no.')" class="max-w-md" />
 
     <flux:table :paginate="$this->franchisees">
         <flux:table.columns>
@@ -197,7 +234,7 @@ new #[Title('Franchisees')] class extends Component {
                     <flux:table.cell>
                         <div class="font-medium">{{ $franchisee->company_name }}</div>
                         <flux:text size="sm">
-                            {{ $franchisee->autocount_debtor_code ?? __('No debtor code') }}
+                            {{ $franchisee->registration_no ? __('SSM :no', ['no' => $franchisee->registration_no]) : __('No SSM no.') }}
                             @unless ($franchisee->is_active) · {{ __('Inactive') }} @endunless
                         </flux:text>
                     </flux:table.cell>
@@ -221,6 +258,7 @@ new #[Title('Franchisees')] class extends Component {
                             <flux:button size="sm" variant="ghost" icon="credit-card" wire:click="choosePlan({{ $franchisee->id }})">{{ __('Plan') }}</flux:button>
                         @endcan
                         @can('franchisees.manage')
+                            <flux:button size="sm" variant="ghost" icon="envelope" wire:click="sendLogin({{ $franchisee->id }})" wire:confirm="{{ __('Send the owner a link to set their password?') }}">{{ __('Send login') }}</flux:button>
                             <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $franchisee->id }})">{{ __('Edit') }}</flux:button>
                         @endcan
                     </flux:table.cell>
@@ -239,11 +277,10 @@ new #[Title('Franchisees')] class extends Component {
                 <flux:heading size="lg">{{ $editingId ? __('Edit franchisee') : __('New franchisee') }}</flux:heading>
                 <div class="grid gap-4 md:grid-cols-2">
                     <div class="md:col-span-2"><flux:input wire:model="company_name" :label="__('Company name')" required /></div>
-                    <flux:input wire:model="registration_no" :label="__('SSM registration no.')" />
-                    <flux:input wire:model="autocount_debtor_code" :label="__('AutoCount debtor code')" />
+                    <flux:input wire:model="registration_no" :label="__('SSM registration no.')" :description="__('The owner signs in with this.')" :required="$editingId === null" />
                     <flux:input wire:model="contact_name" :label="__('Contact person')" />
                     <flux:input wire:model="phone" :label="__('Phone')" />
-                    <div class="md:col-span-2"><flux:input wire:model="email" type="email" :label="__('Email')" /></div>
+                    <div class="md:col-span-2"><flux:input wire:model="email" type="email" :label="__('Owner\'s email')" :description="__('A new company\'s owner gets a link here to set their password.')" :required="$editingId === null" /></div>
                     <div class="md:col-span-2"><flux:textarea wire:model="address" :label="__('Address')" rows="2" /></div>
                     <div class="md:col-span-2"><flux:switch wire:model="is_active" :label="__('Active')" /></div>
                 </div>

@@ -35,6 +35,7 @@ new #[Title('Outlets')] class extends Component {
     // Form
     public ?int $editingId = null;
     public string $code = '';
+    public string $debtor_code = '';
     public string $name = '';
     public ?int $brand_id = null;
     public string $outlet_type = 'own';
@@ -113,6 +114,7 @@ new #[Title('Outlets')] class extends Component {
         $this->resetValidation();
         $this->editingId = $outlet->id;
         $this->code = $outlet->code;
+        $this->debtor_code = (string) $outlet->debtor_code;
         $this->name = $outlet->name;
         $this->brand_id = $outlet->brand_id;
         $this->outlet_type = $outlet->type->value;
@@ -135,6 +137,7 @@ new #[Title('Outlets')] class extends Component {
 
         $validated = $this->validate([
             'code' => ['required', 'string', 'max:30', Rule::unique('outlets', 'code')->ignore($this->editingId)],
+            'debtor_code' => ['nullable', 'string', 'max:30', Rule::unique('outlets', 'debtor_code')->ignore($this->editingId)],
             'name' => ['required', 'string', 'max:255'],
             'brand_id' => ['nullable', 'integer', 'exists:brands,id'],
             'outlet_type' => ['required', Rule::enum(OutletType::class)],
@@ -153,6 +156,7 @@ new #[Title('Outlets')] class extends Component {
 
         $data = [
             'code' => strtoupper(trim($validated['code'])),
+            'debtor_code' => $validated['debtor_code'] ? strtoupper(trim($validated['debtor_code'])) : null,
             'name' => $validated['name'],
             'brand_id' => $validated['brand_id'],
             'type' => $validated['outlet_type'],
@@ -201,7 +205,7 @@ new #[Title('Outlets')] class extends Component {
     {
         $this->resetValidation();
         $this->reset([
-            'editingId', 'code', 'name', 'brand_id', 'outlet_type', 'franchisee_id', 'outlet_stage',
+            'editingId', 'code', 'debtor_code', 'name', 'brand_id', 'outlet_type', 'franchisee_id', 'outlet_stage',
             'address', 'state', 'latitude', 'longitude', 'opened_at',
         ]);
     }
@@ -251,7 +255,10 @@ new #[Title('Outlets')] class extends Component {
         <flux:table.rows>
             @forelse ($this->outlets as $outlet)
                 <flux:table.row :key="$outlet->id">
-                    <flux:table.cell class="font-medium">{{ $outlet->code }}</flux:table.cell>
+                    <flux:table.cell>
+                        <div class="font-medium">{{ $outlet->code }}</div>
+                        <flux:text size="sm">{{ $outlet->debtor_code ?? __('No debtor code') }}</flux:text>
+                    </flux:table.cell>
                     <flux:table.cell>{{ $outlet->name }}</flux:table.cell>
                     <flux:table.cell>
                         {{ $outlet->type->label() }}
@@ -294,6 +301,7 @@ new #[Title('Outlets')] class extends Component {
 
                 <div class="grid gap-4 md:grid-cols-2">
                     <flux:input wire:model="code" :label="__('Outlet code')" required />
+                    <flux:input wire:model="debtor_code" :label="__('AutoCount debtor code')" :description="__('Finance fills this in during the opening.')" />
                     <flux:input wire:model="name" :label="__('Outlet name')" required />
 
                     <flux:select wire:model.live="outlet_type" :label="__('Type')">

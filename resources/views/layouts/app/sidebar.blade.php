@@ -35,7 +35,7 @@
                     @endcan
                 </flux:sidebar.group>
 
-                @canany(['users.manage', 'franchisees.view', 'plans.manage', 'departments.manage', 'payments.view', 'vendors.manage'])
+                @canany(['roles.manage', 'users.manage', 'franchisees.view', 'plans.manage', 'departments.manage', 'payments.view', 'vendors.manage'])
                     <flux:sidebar.group :heading="__('Administration')" class="grid">
                         @can('franchisees.view')
                             <flux:sidebar.item icon="building-office-2" :href="route('admin.franchisees')" :current="request()->routeIs('admin.franchisees')" wire:navigate>
@@ -45,6 +45,11 @@
                         @can('users.manage')
                             <flux:sidebar.item icon="users" :href="route('admin.users')" :current="request()->routeIs('admin.users')" wire:navigate>
                                 {{ __('Users') }}
+                            </flux:sidebar.item>
+                        @endcan
+                        @can('roles.manage')
+                            <flux:sidebar.item icon="shield-check" :href="route('admin.roles')" :current="request()->routeIs('admin.roles')" wire:navigate>
+                                {{ __('Roles') }}
                             </flux:sidebar.item>
                         @endcan
                         @can('vendors.manage')
