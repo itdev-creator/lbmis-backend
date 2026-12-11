@@ -20,7 +20,7 @@ return [
 
     'roles' => [
         'admin' => [
-            'label' => 'Admin',
+            'label' => 'System admin',
             'outlet_scope' => 'all',
             'permissions' => ['*'],
         ],

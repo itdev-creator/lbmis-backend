@@ -86,10 +86,10 @@ class OpeningPagesTest extends TestCase
         $outlet = Outlet::factory()->create(['stage' => OutletStage::Pipeline, 'opened_at' => null]);
 
         Livewire::actingAs($this->manager)->test('pages::openings.index')
-            ->set('outlet_id', $outlet->id)
             ->set('target_open_date', now()->addMonths(3)->toDateString())
-            ->call('start')
-            ->assertHasNoErrors();
+            ->call('start', $outlet->id)
+            ->assertHasNoErrors()
+            ->assertRedirect();
 
         $opening = Opening::query()->where('outlet_id', $outlet->id)->firstOrFail();
         $this->assertSame(now()->addMonths(3)->toDateString(), $opening->target_open_date?->toDateString());
@@ -103,9 +103,21 @@ class OpeningPagesTest extends TestCase
         $staff->assignedOutlets()->attach($outlet);
 
         Livewire::actingAs($staff)->test('pages::openings.index')
-            ->set('outlet_id', $outlet->id)
-            ->call('start')
+            ->call('start', $outlet->id)
             ->assertForbidden();
+    }
+
+    public function test_admin_starts_an_opening_from_the_outlets_page(): void
+    {
+        $outlet = Outlet::factory()->create(['stage' => OutletStage::Pipeline, 'opened_at' => null]);
+
+        Livewire::actingAs(User::factory()->role('admin')->create())->test('pages::outlets.index')
+            ->assertSee('Start opening')
+            ->call('startOpening', $outlet->id)
+            ->assertRedirect();
+
+        $this->assertNotNull($outlet->fresh()?->opening);
+        $this->assertSame(OutletStage::Opening, $outlet->fresh()?->stage);
     }
 
     public function test_department_completes_a_task_with_a_photo_on_the_opening_page(): void

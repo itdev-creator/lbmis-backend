@@ -38,3 +38,7 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+
+# Test databases created by running tests outside CI
+/lbmis_test
+*.sqlite
