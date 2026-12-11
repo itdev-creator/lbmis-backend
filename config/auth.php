@@ -96,7 +96,8 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
-            'expire' => 60,
+            // Also the life of the welcome link sent to new franchise owners.
+            'expire' => (int) env('PASSWORD_RESET_EXPIRE_MINUTES', 1440),
             'throttle' => 60,
         ],
     ],

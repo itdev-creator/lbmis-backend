@@ -148,6 +148,10 @@ class OpeningWorkflow
                 'return_reason' => null,
             ]);
 
+            if ($task->code === 'debtor-account' && $reference !== null) {
+                $this->saveDebtorCode($task->opening->outlet, $reference);
+            }
+
             $this->refresh($task->opening);
         });
     }
@@ -360,6 +364,21 @@ class OpeningWorkflow
 
             $this->sendDependentsBackToWaiting($dependent->code, $tasks, $seen);
         }
+    }
+
+    /**
+     * Each outlet has its own AutoCount debtor account (a franchisee with three outlets has three).
+     */
+    private function saveDebtorCode(Outlet $outlet, string $code): void
+    {
+        $code = strtoupper(trim($code));
+
+        $takenBy = Outlet::query()->where('debtor_code', $code)->whereKeyNot($outlet->id)->value('code');
+        if ($takenBy !== null) {
+            throw new OpeningException(__('Debtor code :code is already used by outlet :outlet.', ['code' => $code, 'outlet' => $takenBy]));
+        }
+
+        $outlet->update(['debtor_code' => $code]);
     }
 
     private function goLive(Opening $opening, User $by): void

@@ -51,6 +51,9 @@ class RoleAccessTest extends TestCase
             'franchise owner: subscription' => ['franchise-owner', 'subscription.show', 200],
 
             'admin: vendors' => ['admin', 'admin.vendors', 200],
+            'admin: roles' => ['admin', 'admin.roles', 200],
+            'manager: roles' => ['manager', 'admin.roles', 403],
+            'admin staff: roles' => ['admin-staff', 'admin.roles', 403],
             'manager: openings' => ['manager', 'openings.index', 200],
             'admin staff: vendors' => ['admin-staff', 'admin.vendors', 200],
             'staff: openings' => ['staff', 'openings.index', 200],

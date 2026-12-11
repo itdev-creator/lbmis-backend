@@ -5,9 +5,10 @@
 | LBMIS roles, permissions and modules
 |--------------------------------------------------------------------------
 |
-| Roles and permissions are created from this file by
-| `php artisan lbmis:sync-permissions`, which every deploy runs.
-| To change who can do what, edit this file and deploy.
+| Permissions are created from this file by `php artisan lbmis:sync-permissions`,
+| which every deploy runs. The roles below are the built-in roles' starting point:
+| after that, the system admin changes them (and adds new ones) on the Roles page.
+| A new permission added here is given to the built-in roles listed with it.
 |
 | outlet_scope decides which outlets a role can see:
 |   all      - every outlet
@@ -70,6 +71,7 @@ return [
     | Every permission the system knows. "*" in a role above means all of these.
     */
     'permissions' => [
+        'roles.manage' => 'Create roles and choose what each role can do',
         'users.manage' => 'Create, edit and deactivate users',
         'departments.manage' => 'Manage departments',
         'franchisees.view' => 'View franchisee companies',

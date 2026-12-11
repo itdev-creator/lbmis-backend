@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $closed_at
  */
 #[Fillable([
-    'code', 'name', 'brand_id', 'type', 'franchisee_id', 'stage',
+    'code', 'debtor_code', 'name', 'brand_id', 'type', 'franchisee_id', 'stage',
     'address', 'state', 'latitude', 'longitude', 'opened_at', 'closed_at',
 ])]
 class Outlet extends Model

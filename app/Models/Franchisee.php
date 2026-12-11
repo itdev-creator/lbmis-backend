@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'company_name', 'registration_no', 'contact_name', 'email', 'phone',
-    'address', 'autocount_debtor_code', 'is_active',
+    'address', 'is_active',
 ])]
 class Franchisee extends Model
 {

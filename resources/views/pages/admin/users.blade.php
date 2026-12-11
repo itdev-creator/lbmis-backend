@@ -3,6 +3,7 @@
 use App\Models\Department;
 use App\Models\Franchisee;
 use App\Models\Outlet;
+use App\Models\Role;
 use App\Models\User;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -55,10 +56,24 @@ new #[Title('Users')] class extends Component {
     #[Computed]
     public function roles(): array
     {
-        /** @var array<string, array{label: string}> $roles */
-        $roles = config('lbmis.roles');
+        return Role::query()
+            ->where('guard_name', 'web')
+            ->orderByDesc('is_system')
+            ->orderBy('label')
+            ->get()
+            ->mapWithKeys(fn (Role $role) => [$role->name => $role->displayName()])
+            ->all();
+    }
 
-        return array_map(fn (array $role) => $role['label'], $roles);
+    /**
+     * Roles that only see the outlets assigned to the user, so the form asks for them.
+     *
+     * @return list<string>
+     */
+    #[Computed]
+    public function assignedScopeRoles(): array
+    {
+        return Role::query()->where('outlet_scope', 'assigned')->pluck('name')->all();
     }
 
     /**
@@ -219,7 +234,7 @@ new #[Title('Users')] class extends Component {
 
         $user->save();
         $user->syncRoles([$validated['role']]);
-        $user->assignedOutlets()->sync($validated['role'] === 'staff' ? $this->outletIds : []);
+        $user->assignedOutlets()->sync(in_array($validated['role'], $this->assignedScopeRoles, true) ? $this->outletIds : []);
 
         Flux::modal('user-form')->close();
         Flux::toast(variant: 'success', text: __('User saved.'));
@@ -275,7 +290,7 @@ new #[Title('Users')] class extends Component {
                     </flux:table.cell>
                     <flux:table.cell>
                         {{ $user->roleLabel() }}
-                        @if ($user->hasRole('staff'))
+                        @if ($user->outletScope() === 'assigned')
                             <flux:text size="sm">{{ trans_choice(':count outlet|:count outlets', $user->assigned_outlets_count, ['count' => $user->assigned_outlets_count]) }}</flux:text>
                         @endif
                     </flux:table.cell>
@@ -328,7 +343,7 @@ new #[Title('Users')] class extends Component {
                     </div>
                 @endif
 
-                @if ($role === 'staff')
+                @if (in_array($role, $this->assignedScopeRoles, true))
                     <div class="space-y-2 md:col-span-2">
                         <flux:input wire:model.live.debounce.300ms="outletSearch" :label="__('Assigned outlets')" icon="magnifying-glass" :placeholder="__('Type an outlet code or name to add')" />
 

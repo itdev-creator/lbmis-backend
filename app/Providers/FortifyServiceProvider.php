@@ -52,11 +52,13 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
 
-        // Deactivated users cannot sign in with a password.
+        // Sign in with an email, or with an SSM number (franchise owners). Deactivated users can't sign in.
         Fortify::authenticateUsing(function (Request $request): ?User {
-            $user = User::query()
-                ->where('email', Str::lower((string) $request->input(Fortify::username())))
-                ->first();
+            $login = trim((string) $request->input(Fortify::username()));
+
+            $user = str_contains($login, '@')
+                ? User::query()->where('email', Str::lower($login))->first()
+                : User::query()->where('username', User::loginIdFromSsm($login) ?? '')->first();
 
             if ($user !== null && $user->is_active && Hash::check((string) $request->input('password'), $user->password)) {
                 return $user;
