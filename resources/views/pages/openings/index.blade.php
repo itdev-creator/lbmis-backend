@@ -28,7 +28,6 @@ new #[Title('Openings')] class extends Component {
     public string $status = 'in_progress';
 
     // Start-opening form
-    public ?int $outlet_id = null;
     public ?string $target_open_date = null;
 
     public function updated(string $property): void
@@ -85,20 +84,19 @@ new #[Title('Openings')] class extends Component {
     {
         Gate::authorize('openings.manage');
         $this->resetValidation();
-        $this->reset(['outlet_id', 'target_open_date']);
+        $this->reset(['target_open_date']);
         Flux::modal('start-opening')->show();
     }
 
-    public function start(OpeningWorkflow $workflow): void
+    public function start(int $outletId, OpeningWorkflow $workflow): void
     {
         Gate::authorize('openings.manage');
 
         $validated = $this->validate([
-            'outlet_id' => ['required', 'integer'],
             'target_open_date' => ['nullable', 'date', 'after_or_equal:today'],
         ]);
 
-        $outlet = Outlet::query()->visibleTo($this->user())->findOrFail($validated['outlet_id']);
+        $outlet = Outlet::query()->visibleTo($this->user())->findOrFail($outletId);
 
         try {
             $opening = $workflow->start(
@@ -107,7 +105,7 @@ new #[Title('Openings')] class extends Component {
                 $validated['target_open_date'] ? CarbonImmutable::parse($validated['target_open_date']) : null,
             );
         } catch (OpeningException $e) {
-            $this->addError('outlet_id', $e->getMessage());
+            $this->addError('start', $e->getMessage());
 
             return;
         }
@@ -198,32 +196,44 @@ new #[Title('Openings')] class extends Component {
 
     @can('openings.manage')
         <flux:modal name="start-opening" class="w-full md:w-[32rem]">
-            <form wire:submit="start" class="space-y-5">
+            <div class="space-y-5">
                 <div>
                     <flux:heading size="lg">{{ __('Start an opening') }}</flux:heading>
                     <flux:text class="mt-1">{{ __('Corporate outlets (Own, JV) get the W1 checklist; franchise and Alacart outlets get W2.') }}</flux:text>
                 </div>
+
+                @error('start')
+                    <flux:callout icon="exclamation-triangle" variant="danger">
+                        <flux:callout.text>{{ $message }}</flux:callout.text>
+                    </flux:callout>
+                @enderror
 
                 @if ($this->plannedOutlets->isEmpty())
                     <flux:callout icon="information-circle" :heading="__('No planned outlets')">
                         <flux:callout.text>{{ __('Create the outlet on the Outlets page with stage Planned first.') }}</flux:callout.text>
                     </flux:callout>
                 @else
-                    <flux:select wire:model="outlet_id" :label="__('Outlet')" :placeholder="__('Choose a planned outlet...')">
+                    <flux:input wire:model="target_open_date" type="date" :label="__('Target opening date (optional)')" />
+
+                    <div class="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
                         @foreach ($this->plannedOutlets as $outlet)
-                            <flux:select.option :value="$outlet->id">{{ $outlet->code }} · {{ $outlet->name }} ({{ $outlet->type->label() }})</flux:select.option>
+                            <div class="flex items-center justify-between gap-3 p-3" wire:key="planned-{{ $outlet->id }}">
+                                <div class="min-w-0">
+                                    <div class="font-medium">{{ $outlet->code }} · {{ $outlet->name }}</div>
+                                    <flux:text size="sm">{{ $outlet->type->label() }}</flux:text>
+                                </div>
+                                <flux:button size="sm" variant="primary" wire:click="start({{ $outlet->id }})" wire:loading.attr="disabled">{{ __('Start') }}</flux:button>
+                            </div>
                         @endforeach
-                    </flux:select>
-                    <flux:input wire:model="target_open_date" type="date" :label="__('Target opening date')" />
+                    </div>
                 @endif
 
-                <div class="flex justify-end gap-2">
+                <div class="flex justify-end">
                     <flux:modal.close>
-                        <flux:button variant="ghost">{{ __('Cancel') }}</flux:button>
+                        <flux:button variant="ghost">{{ __('Close') }}</flux:button>
                     </flux:modal.close>
-                    <flux:button type="submit" variant="primary" :disabled="$this->plannedOutlets->isEmpty()">{{ __('Start') }}</flux:button>
                 </div>
-            </form>
+            </div>
         </flux:modal>
     @endcan
 </div>

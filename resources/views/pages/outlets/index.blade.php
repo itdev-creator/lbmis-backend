@@ -6,6 +6,8 @@ use App\Models\Brand;
 use App\Models\Franchisee;
 use App\Models\Outlet;
 use App\Models\User;
+use App\Services\Openings\OpeningException;
+use App\Services\Openings\OpeningWorkflow;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -176,6 +178,25 @@ new #[Title('Outlets')] class extends Component {
         unset($this->outlets);
     }
 
+    /**
+     * Starts the W1 or W2 opening for a Planned outlet and opens its checklist.
+     */
+    public function startOpening(int $id, OpeningWorkflow $workflow): void
+    {
+        Gate::authorize('openings.manage');
+        $outlet = Outlet::query()->visibleTo($this->user())->findOrFail($id);
+
+        try {
+            $opening = $workflow->start($outlet, $this->user());
+        } catch (OpeningException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+
+            return;
+        }
+
+        $this->redirectRoute('openings.show', ['opening' => $opening->id], navigate: true);
+    }
+
     private function resetForm(): void
     {
         $this->resetValidation();
@@ -243,6 +264,10 @@ new #[Title('Outlets')] class extends Component {
                         @if ($outlet->opening)
                             @can('openings.view')
                                 <flux:link :href="route('openings.show', $outlet->opening)" wire:navigate class="ms-1 text-sm">{{ __('Opening') }}</flux:link>
+                            @endcan
+                        @elseif ($outlet->stage === \App\Enums\OutletStage::Pipeline)
+                            @can('openings.manage')
+                                <flux:button size="xs" variant="primary" class="ms-1" wire:click="startOpening({{ $outlet->id }})" wire:loading.attr="disabled">{{ __('Start opening') }}</flux:button>
                             @endcan
                         @endif
                     </flux:table.cell>
