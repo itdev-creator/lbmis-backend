@@ -34,8 +34,9 @@ new #[Title('Users')] class extends Component {
     public string $email = '';
     public string $phone = '';
     public string $role = '';
-    public ?int $department_id = null;
-    public ?int $franchisee_id = null;
+    // Dropdown values arrive as text; empty means none. Converted to IDs on save.
+    public string $department_id = '';
+    public string $franchisee_id = '';
     public string $password = '';
     public bool $is_active = true;
 
@@ -173,8 +174,8 @@ new #[Title('Users')] class extends Component {
         $this->email = $user->email;
         $this->phone = (string) $user->phone;
         $this->role = (string) $user->roleName();
-        $this->department_id = $user->department_id;
-        $this->franchisee_id = $user->franchisee_id;
+        $this->department_id = (string) $user->department_id;
+        $this->franchisee_id = (string) $user->franchisee_id;
         $this->is_active = $user->is_active;
         $this->outletIds = $user->assignedOutlets->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
 
@@ -218,8 +219,8 @@ new #[Title('Users')] class extends Component {
             'name' => $validated['name'],
             'email' => $validated['email'],
             'phone' => $validated['phone'] ?: null,
-            'department_id' => $validated['department_id'],
-            'franchisee_id' => $validated['role'] === 'franchise-owner' ? $validated['franchisee_id'] : null,
+            'department_id' => $validated['department_id'] ? (int) $validated['department_id'] : null,
+            'franchisee_id' => $validated['role'] === 'franchise-owner' ? (int) $validated['franchisee_id'] : null,
             'is_active' => $validated['is_active'],
         ]);
 
@@ -327,7 +328,7 @@ new #[Title('Users')] class extends Component {
 
                 @if ($role === 'franchise-owner')
                     <div class="md:col-span-2">
-                        <flux:select wire:model="franchisee_id" :label="__('Franchisee company')" :placeholder="__('Choose franchisee...')">
+                        <flux:select wire:model.live="franchisee_id" :label="__('Franchisee company')" :placeholder="__('Choose franchisee...')">
                             @foreach ($this->franchisees as $franchisee)
                                 <flux:select.option :value="$franchisee->id">{{ $franchisee->company_name }}</flux:select.option>
                             @endforeach
@@ -335,7 +336,7 @@ new #[Title('Users')] class extends Component {
                     </div>
                 @else
                     <div class="md:col-span-2">
-                        <flux:select wire:model="department_id" :label="__('Department')" :placeholder="__('No department')">
+                        <flux:select wire:model.live="department_id" :label="__('Department')" :placeholder="__('No department')">
                             @foreach ($this->departments as $department)
                                 <flux:select.option :value="$department->id">{{ $department->name }}</flux:select.option>
                             @endforeach

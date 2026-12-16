@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Access;
 
+use App\Models\Brand;
 use App\Models\Franchisee;
 use App\Models\Outlet;
 use App\Models\User;
@@ -90,11 +91,31 @@ class OutletScopeTest extends TestCase
             ->set('code', 'NEW01')
             ->set('name', 'New outlet')
             ->set('outlet_type', 'franchise')
-            ->set('franchisee_id', null)
+            ->set('franchisee_id', '')
             ->call('save')
             ->assertHasErrors(['franchisee_id']);
 
         $this->assertDatabaseMissing('outlets', ['code' => 'NEW01']);
+    }
+
+    public function test_franchise_outlet_saves_with_the_chosen_franchisee_and_brand(): void
+    {
+        $admin = User::factory()->role('admin')->create();
+        $brand = Brand::factory()->create();
+
+        // Dropdowns send their value as text, the way the browser does.
+        Livewire::actingAs($admin)->test('pages::outlets.index')
+            ->set('code', 'cc013')
+            ->set('name', 'Air Tawar')
+            ->set('outlet_type', 'franchise')
+            ->set('franchisee_id', (string) $this->franchisee->id)
+            ->set('brand_id', (string) $brand->id)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('outlets', [
+            'code' => 'CC013', 'type' => 'franchise', 'franchisee_id' => $this->franchisee->id, 'brand_id' => $brand->id,
+        ]);
     }
 
     public function test_corporate_outlet_never_keeps_a_franchisee(): void
@@ -105,7 +126,7 @@ class OutletScopeTest extends TestCase
             ->set('code', 'jv01')
             ->set('name', 'JV outlet')
             ->set('outlet_type', 'jv')
-            ->set('franchisee_id', $this->franchisee->id)
+            ->set('franchisee_id', (string) $this->franchisee->id)
             ->call('save')
             ->assertHasNoErrors();
 

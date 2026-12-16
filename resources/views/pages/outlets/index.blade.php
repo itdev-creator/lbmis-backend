@@ -37,9 +37,10 @@ new #[Title('Outlets')] class extends Component {
     public string $code = '';
     public string $debtor_code = '';
     public string $name = '';
-    public ?int $brand_id = null;
+    // Dropdown values arrive as text; empty means none. Converted to IDs on save.
+    public string $brand_id = '';
     public string $outlet_type = 'own';
-    public ?int $franchisee_id = null;
+    public string $franchisee_id = '';
     public string $outlet_stage = 'pipeline';
     public string $address = '';
     public string $state = '';
@@ -116,9 +117,9 @@ new #[Title('Outlets')] class extends Component {
         $this->code = $outlet->code;
         $this->debtor_code = (string) $outlet->debtor_code;
         $this->name = $outlet->name;
-        $this->brand_id = $outlet->brand_id;
+        $this->brand_id = (string) $outlet->brand_id;
         $this->outlet_type = $outlet->type->value;
-        $this->franchisee_id = $outlet->franchisee_id;
+        $this->franchisee_id = (string) $outlet->franchisee_id;
         $this->outlet_stage = $outlet->stage->value;
         $this->address = (string) $outlet->address;
         $this->state = (string) $outlet->state;
@@ -158,10 +159,10 @@ new #[Title('Outlets')] class extends Component {
             'code' => strtoupper(trim($validated['code'])),
             'debtor_code' => $validated['debtor_code'] ? strtoupper(trim($validated['debtor_code'])) : null,
             'name' => $validated['name'],
-            'brand_id' => $validated['brand_id'],
+            'brand_id' => $validated['brand_id'] ? (int) $validated['brand_id'] : null,
             'type' => $validated['outlet_type'],
             // Corporate outlets (own, JV) never have a franchisee.
-            'franchisee_id' => $isFranchise ? $validated['franchisee_id'] : null,
+            'franchisee_id' => $isFranchise ? (int) $validated['franchisee_id'] : null,
             'stage' => $validated['outlet_stage'],
             'address' => $validated['address'] ?: null,
             'state' => $validated['state'] ?: null,
@@ -318,7 +319,7 @@ new #[Title('Outlets')] class extends Component {
 
                     @if (\App\Enums\OutletType::tryFrom($outlet_type)?->isFranchise())
                         <div class="md:col-span-2">
-                            <flux:select wire:model="franchisee_id" :label="__('Franchisee')" :placeholder="__('Choose franchisee...')">
+                            <flux:select wire:model.live="franchisee_id" :label="__('Franchisee')" :placeholder="__('Choose franchisee...')">
                                 @foreach ($this->franchisees as $franchisee)
                                     <flux:select.option :value="$franchisee->id">{{ $franchisee->company_name }}</flux:select.option>
                                 @endforeach
@@ -326,7 +327,7 @@ new #[Title('Outlets')] class extends Component {
                         </div>
                     @endif
 
-                    <flux:select wire:model="brand_id" :label="__('Brand')" :placeholder="__('No brand')">
+                    <flux:select wire:model.live="brand_id" :label="__('Brand')" :placeholder="__('No brand')">
                         @foreach ($this->brands as $brand)
                             <flux:select.option :value="$brand->id">{{ $brand->name }}</flux:select.option>
                         @endforeach
