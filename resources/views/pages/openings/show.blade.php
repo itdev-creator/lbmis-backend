@@ -39,15 +39,16 @@ new #[Title('Opening')] class extends Component {
     public array $reopen = [];
     /** @var list<UploadedFile> */
     public array $files = [];
-    public ?int $assignee_id = null;
-    public ?int $vendor_id = null;
+    // Dropdown values arrive as text; empty means none.
+    public string $assignee_id = '';
+    public string $vendor_id = '';
 
     // Machine form
     public ?int $machineId = null;
     public string $category = 'washer';
     public string $model = '';
     public string $brand = '';
-    public ?int $capacity_kg = null;
+    public string $capacity_kg = ''; // form value as text
     public string $serial_no = '';
     public bool $is_stacked = false;
     public ?string $installed_at = null;
@@ -299,8 +300,8 @@ new #[Title('Opening')] class extends Component {
 
         $this->resetTaskForm();
         $this->taskId = $id;
-        $this->assignee_id = $task->assignee_id;
-        $this->vendor_id = $task->vendor_id;
+        $this->assignee_id = (string) $task->assignee_id;
+        $this->vendor_id = (string) $task->vendor_id;
         unset($this->assignableUsers);
         Flux::modal('task-assign')->show();
     }
@@ -318,8 +319,8 @@ new #[Title('Opening')] class extends Component {
         try {
             $workflow->assign(
                 $task,
-                $this->assignee_id !== null ? User::query()->find($this->assignee_id) : null,
-                $this->vendor_id !== null ? Vendor::query()->find($this->vendor_id) : null,
+                $this->assignee_id !== '' ? User::query()->find((int) $this->assignee_id) : null,
+                $this->vendor_id !== '' ? Vendor::query()->find((int) $this->vendor_id) : null,
             );
         } catch (OpeningException $e) {
             $this->addError('assignee_id', $e->getMessage());
@@ -375,7 +376,7 @@ new #[Title('Opening')] class extends Component {
             $this->category = $machine->category->value;
             $this->model = (string) $machine->model;
             $this->brand = (string) $machine->brand;
-            $this->capacity_kg = $machine->capacity_kg;
+            $this->capacity_kg = (string) $machine->capacity_kg;
             $this->serial_no = (string) $machine->serial_no;
             $this->is_stacked = $machine->is_stacked;
             $this->installed_at = $machine->installed_at?->toDateString();
@@ -404,7 +405,7 @@ new #[Title('Opening')] class extends Component {
             'category' => $validated['category'],
             'model' => $validated['model'] ?: null,
             'brand' => $validated['brand'] ?: null,
-            'capacity_kg' => $validated['capacity_kg'],
+            'capacity_kg' => $validated['capacity_kg'] ? (int) $validated['capacity_kg'] : null,
             'serial_no' => $validated['serial_no'] !== '' ? strtoupper(trim($validated['serial_no'])) : null,
             'is_stacked' => $validated['is_stacked'],
             'installed_at' => $validated['installed_at'] ?: null,
@@ -732,13 +733,13 @@ new #[Title('Opening')] class extends Component {
     <flux:modal name="task-assign" class="w-full md:w-[32rem]">
         <form wire:submit="assign" class="space-y-5">
             <flux:heading size="lg">{{ __('Assign') }}</flux:heading>
-            <flux:select wire:model="assignee_id" :label="__('Person')" :placeholder="__('Nobody yet')">
+            <flux:select wire:model.live="assignee_id" :label="__('Person')" :placeholder="__('Nobody yet')">
                 <flux:select.option value="">{{ __('Nobody yet') }}</flux:select.option>
                 @foreach ($this->assignableUsers as $person)
                     <flux:select.option :value="$person->id">{{ $person->name }}</flux:select.option>
                 @endforeach
             </flux:select>
-            <flux:select wire:model="vendor_id" :label="__('Vendor or in-house team')" :placeholder="__('None')">
+            <flux:select wire:model.live="vendor_id" :label="__('Vendor or in-house team')" :placeholder="__('None')">
                 <flux:select.option value="">{{ __('None') }}</flux:select.option>
                 @foreach ($this->vendors as $vendor)
                     <flux:select.option :value="$vendor->id">{{ $vendor->displayName() }}</flux:select.option>

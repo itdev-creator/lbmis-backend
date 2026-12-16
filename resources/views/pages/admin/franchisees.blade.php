@@ -36,7 +36,7 @@ new #[Title('Franchisees')] class extends Component {
 
     // Plan form
     public ?int $planFranchiseeId = null;
-    public ?int $plan_id = null;
+    public string $plan_id = ''; // dropdown value as text
     public ?string $starts_at = null;
     public ?string $ends_at = null;
 
@@ -161,7 +161,7 @@ new #[Title('Franchisees')] class extends Component {
         $current = Franchisee::query()->findOrFail($id)->activeSubscription();
 
         $this->planFranchiseeId = $id;
-        $this->plan_id = $current?->plan_id;
+        $this->plan_id = (string) $current?->plan_id;
         $this->starts_at = now()->toDateString();
         $this->ends_at = now()->addMonth()->toDateString();
 
@@ -192,7 +192,7 @@ new #[Title('Franchisees')] class extends Component {
 
             Subscription::query()->create([
                 'franchisee_id' => $franchiseeId,
-                'plan_id' => $validated['plan_id'],
+                'plan_id' => (int) $validated['plan_id'],
                 'status' => SubscriptionStatus::Active->value,
                 'starts_at' => $validated['starts_at'],
                 'ends_at' => $validated['ends_at'],
@@ -299,7 +299,7 @@ new #[Title('Franchisees')] class extends Component {
                     <flux:heading size="lg">{{ __('Assign plan') }}</flux:heading>
                     <flux:text class="mt-1">{{ __('For payments received outside the system. Replaces the current plan.') }}</flux:text>
                 </div>
-                <flux:select wire:model="plan_id" :label="__('Plan')" :placeholder="__('Choose plan...')">
+                <flux:select wire:model.live="plan_id" :label="__('Plan')" :placeholder="__('Choose plan...')">
                     @foreach ($this->plans as $plan)
                         <flux:select.option :value="$plan->id">{{ $plan->name }} · {{ $plan->priceLabel() }}</flux:select.option>
                     @endforeach

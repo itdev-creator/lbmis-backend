@@ -30,7 +30,7 @@ class SubscriptionManagementTest extends TestCase
 
         Livewire::actingAs($manager)->test('pages::admin.franchisees')
             ->call('choosePlan', $franchisee->id)
-            ->set('plan_id', $newPlan->id)
+            ->set('plan_id', (string) $newPlan->id)
             ->call('savePlan')
             ->assertHasNoErrors();
 

@@ -161,7 +161,7 @@ class OpeningPagesTest extends TestCase
 
         Livewire::actingAs($this->manager)->test('pages::openings.show', ['opening' => $opening])
             ->call('openAssign', $task->id)
-            ->set('vendor_id', $vendor->id)
+            ->set('vendor_id', (string) $vendor->id)
             ->call('assign')
             ->assertHasNoErrors();
 
