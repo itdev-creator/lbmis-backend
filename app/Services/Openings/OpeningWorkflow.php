@@ -4,6 +4,7 @@ namespace App\Services\Openings;
 
 use App\Enums\OpeningStatus;
 use App\Enums\OutletStage;
+use App\Enums\SalesOrderStatus;
 use App\Enums\TaskKind;
 use App\Enums\TaskOwner;
 use App\Enums\TaskStatus;
@@ -11,6 +12,7 @@ use App\Models\Opening;
 use App\Models\OpeningTask;
 use App\Models\OpeningTemplate;
 use App\Models\Outlet;
+use App\Models\SalesOrder;
 use App\Models\User;
 use App\Models\Vendor;
 use Carbon\CarbonImmutable;
@@ -82,6 +84,17 @@ class OpeningWorkflow
             $outlet->update(['stage' => OutletStage::Opening]);
             $this->refresh($opening);
 
+            // A TR form approved before the opening started completes its task straight away.
+            $approvedTr = SalesOrder::query()
+                ->where('outlet_id', $outlet->id)
+                ->where('status', SalesOrderStatus::Approved)
+                ->latest('approved_at')
+                ->first();
+            $trTask = $opening->tasks()->where('code', 'tr-form')->first();
+            if ($approvedTr !== null && $approvedTr->tr_no !== null && $trTask !== null && $trTask->status->isActive()) {
+                $this->completeFromRecord($trTask, $by, $approvedTr->tr_no, __('Online TR form :no approved.', ['no' => $approvedTr->tr_no]));
+            }
+
             return $opening;
         });
     }
@@ -151,6 +164,28 @@ class OpeningWorkflow
             if ($task->code === 'debtor-account' && $reference !== null) {
                 $this->saveDebtorCode($task->opening->outlet, $reference);
             }
+
+            $this->refresh($task->opening);
+        });
+    }
+
+    /**
+     * Completes a task from a record made elsewhere in LBMIS (an approved online TR form), so
+     * no upload is needed: the record is the evidence.
+     */
+    public function completeFromRecord(OpeningTask $task, User $by, string $reference, string $notes): void
+    {
+        $this->expectStatus($task, [TaskStatus::Open, TaskStatus::InProgress, TaskStatus::Submitted]);
+
+        DB::transaction(function () use ($task, $by, $reference, $notes) {
+            $task->update([
+                'status' => TaskStatus::Done,
+                'completed_at' => now(),
+                'completed_by' => $by->id,
+                'notes' => $notes,
+                'reference' => $reference,
+                'return_reason' => null,
+            ]);
 
             $this->refresh($task->opening);
         });

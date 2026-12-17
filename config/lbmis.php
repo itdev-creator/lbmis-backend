@@ -35,6 +35,7 @@ return [
                 'payments.view',
                 'openings.view', 'openings.manage', 'openings.work', 'openings.approve',
                 'machines.manage', 'vendors.manage',
+                'sales.view', 'sales.manage', 'sales.approve', 'sales.settings',
             ],
         ],
         'admin-staff' => [
@@ -45,6 +46,7 @@ return [
                 'franchisees.view', 'franchisees.manage',
                 'openings.view', 'openings.manage', 'openings.work',
                 'machines.manage', 'vendors.manage',
+                'sales.view', 'sales.manage',
             ],
         ],
         'staff' => [
@@ -89,6 +91,10 @@ return [
         'openings.approve' => 'Give Management approvals in an opening, including go-live',
         'machines.manage' => 'Add and edit the machines at an outlet',
         'vendors.manage' => 'Manage vendors and in-house teams',
+        'sales.view' => 'View TR forms (Sales Confirmation Orders)',
+        'sales.manage' => 'Fill in and submit TR forms',
+        'sales.approve' => 'Approve or send back TR forms (sales manager)',
+        'sales.settings' => 'Edit the selling companies, their bank details and TR numbers',
     ],
 
     /*
@@ -107,6 +113,42 @@ return [
     | server's storage volume, which survives deploys. Point it at the Synology NAS later.
     */
     'documents_disk' => env('DOCUMENTS_DISK', 'documents'),
+
+    /*
+    | The TR form (Sales Confirmation Order). The standard items are the printed rows of the
+    | paper form; Sales fills in quantity and price, and can add other rows.
+    */
+    'sales' => [
+        'sst_rate' => (float) env('SALES_SST_RATE', 8),
+        'standard_items' => [
+            'Washer-14KG (drum 9:1) Euro std',
+            'Washer-28KG (drum 9:1) Euro std',
+            'Washer-15KG Combo (drum 9:1) Euro std',
+            'Washer-27KG Combo (drum 9:1) Euro std',
+            'Stack Dryer - 15KG',
+            'Stack Dryer - 21KG',
+            'Single Dryer - 25KG',
+            'Token Changer',
+            'Chemical Dispenser',
+            'Branding',
+            'Renovation',
+            'Renovation Demolition',
+            'Transportation',
+            'Gas System',
+            'Lesen Suruhanjaya Tenaga (ST)',
+            'Token',
+            'Chemical',
+            'Laundrybag',
+            'Smart Controller Device',
+            'Chemical Vending Machine',
+        ],
+        'important_notes' => [
+            'Administration fee shall be imposed 20% for cancellation of order.',
+            'Validity of the order subject to successful clearance of cheque/payment.',
+            'Validity 30 days from date of this order.',
+            'Price are subjected to change without prior notice.',
+        ],
+    ],
 
     /*
     | Automatic renewal of paid plans (charged with the card saved at the first payment).

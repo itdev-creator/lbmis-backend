@@ -28,6 +28,11 @@
                             {{ __('Openings') }}
                         </flux:sidebar.item>
                     @endcan
+                    @can('sales.view')
+                        <flux:sidebar.item icon="document-text" :href="route('sales-orders.index')" :current="request()->routeIs('sales-orders.*')" wire:navigate>
+                            {{ __('TR forms') }}
+                        </flux:sidebar.item>
+                    @endcan
                     @can('subscription.view-own')
                         <flux:sidebar.item icon="credit-card" :href="route('subscription.show')" :current="request()->routeIs('subscription.*')" wire:navigate>
                             {{ __('My subscription') }}
@@ -35,7 +40,7 @@
                     @endcan
                 </flux:sidebar.group>
 
-                @canany(['roles.manage', 'users.manage', 'franchisees.view', 'plans.manage', 'departments.manage', 'payments.view', 'vendors.manage'])
+                @canany(['roles.manage', 'users.manage', 'franchisees.view', 'plans.manage', 'departments.manage', 'payments.view', 'vendors.manage', 'sales.settings'])
                     <flux:sidebar.group :heading="__('Administration')" class="grid">
                         @can('franchisees.view')
                             <flux:sidebar.item icon="building-office-2" :href="route('admin.franchisees')" :current="request()->routeIs('admin.franchisees')" wire:navigate>
@@ -50,6 +55,11 @@
                         @can('roles.manage')
                             <flux:sidebar.item icon="shield-check" :href="route('admin.roles')" :current="request()->routeIs('admin.roles')" wire:navigate>
                                 {{ __('Roles') }}
+                            </flux:sidebar.item>
+                        @endcan
+                        @can('sales.settings')
+                            <flux:sidebar.item icon="building-office-2" :href="route('admin.sales-companies')" :current="request()->routeIs('admin.sales-companies')" wire:navigate>
+                                {{ __('Sales companies') }}
                             </flux:sidebar.item>
                         @endcan
                         @can('vendors.manage')
