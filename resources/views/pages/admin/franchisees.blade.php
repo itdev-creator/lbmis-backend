@@ -4,11 +4,10 @@ use App\Enums\SubscriptionStatus;
 use App\Models\Franchisee;
 use App\Models\Plan;
 use App\Models\Subscription;
-use App\Services\Franchisees\OwnerAccountException;
-use App\Services\Franchisees\OwnerAccounts;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -27,6 +26,8 @@ new #[Title('Franchisees')] class extends Component {
     // Company form
     public ?int $editingId = null;
     public string $company_name = '';
+    public string $entity_type = 'company';
+    public string $entity_subtype = 'sdn_bhd';
     public string $registration_no = '';
     public string $contact_name = '';
     public string $email = '';
@@ -40,9 +41,20 @@ new #[Title('Franchisees')] class extends Component {
     public ?string $starts_at = null;
     public ?string $ends_at = null;
 
-    public function updatedSearch(): void
+    #[Url]
+    public string $status = '';
+
+    public function updated(string $property): void
     {
-        $this->resetPage();
+        if (in_array($property, ['search', 'status'], true)) {
+            $this->resetPage();
+        }
+
+        // A new entity type starts on its first subtype.
+        if ($property === 'entity_type') {
+            $subtypes = array_keys((array) config("lbmis.franchisee_entities.{$this->entity_type}.subtypes", []));
+            $this->entity_subtype = (string) ($subtypes[0] ?? '');
+        }
     }
 
     /**
@@ -52,7 +64,8 @@ new #[Title('Franchisees')] class extends Component {
     public function franchisees(): LengthAwarePaginator
     {
         return Franchisee::query()
-            ->withCount('outlets')
+            ->withCount(['outlets', 'customers'])
+            ->when($this->status !== '', fn ($q) => $q->where('status', $this->status))
             ->when($this->search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->whereLike('company_name', "%{$this->search}%")
                 ->orWhereLike('contact_name', "%{$this->search}%")
@@ -74,12 +87,14 @@ new #[Title('Franchisees')] class extends Component {
     {
         Gate::authorize('franchisees.manage');
         $this->resetValidation();
-        $this->reset(['editingId', 'company_name', 'registration_no', 'contact_name', 'email', 'phone', 'address', 'is_active']);
+        $this->reset(['editingId', 'company_name', 'entity_type', 'entity_subtype', 'registration_no', 'contact_name', 'email', 'phone', 'address', 'is_active']);
 
         if ($id !== null) {
             $franchisee = Franchisee::query()->findOrFail($id);
             $this->editingId = $franchisee->id;
             $this->company_name = $franchisee->company_name;
+            $this->entity_type = $franchisee->entity_type;
+            $this->entity_subtype = (string) $franchisee->entity_subtype;
             $this->registration_no = (string) $franchisee->registration_no;
             $this->contact_name = (string) $franchisee->contact_name;
             $this->email = (string) $franchisee->email;
@@ -91,67 +106,34 @@ new #[Title('Franchisees')] class extends Component {
         Flux::modal('franchisee-form')->show();
     }
 
-    public function save(OwnerAccounts $accounts): void
+    public function save(): void
     {
         Gate::authorize('franchisees.manage');
-        $isNew = $this->editingId === null;
 
-        $validated = $this->validate([
-            'company_name' => ['required', 'string', 'max:255'],
-            // New companies need both: the owner's login is made from them.
-            'registration_no' => [$isNew ? 'required' : 'nullable', 'string', 'max:50', Rule::unique('franchisees', 'registration_no')->ignore($this->editingId)],
-            'contact_name' => ['nullable', 'string', 'max:255'],
-            'email' => [$isNew ? 'required' : 'nullable', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:30'],
-            'address' => ['nullable', 'string', 'max:1000'],
-            'is_active' => ['boolean'],
-        ], [
-            'registration_no.required' => __('The SSM number is the owner\'s login ID.'),
-            'email.required' => __('The owner\'s login email goes here.'),
-        ]);
+        $validated = $this->validate(
+            Franchisee::formRules($this->editingId, $this->entity_type) + ['is_active' => ['boolean']],
+        );
 
         // Empty text fields are stored as NULL.
         $data = array_map(fn ($value) => $value === '' ? null : $value, $validated);
 
-        $franchisee = $isNew ? new Franchisee : Franchisee::query()->findOrFail($this->editingId);
-        $oldSsm = $franchisee->registration_no;
-        $franchisee->fill($data)->save();
+        if ($this->editingId === null) {
+            // Staff-entered companies are verified; customers' own entries wait for a check.
+            $franchisee = Franchisee::query()->create($data + [
+                'status' => Franchisee::VERIFIED,
+                'verified_by' => Auth::id(),
+                'verified_at' => now(),
+            ]);
+            Flux::modal('franchisee-form')->close();
+            $this->redirectRoute('admin.franchisees.show', ['franchisee' => $franchisee->id], navigate: true);
 
+            return;
+        }
+
+        Franchisee::query()->findOrFail($this->editingId)->update($data);
         Flux::modal('franchisee-form')->close();
+        Flux::toast(variant: 'success', text: __('Franchisee saved.'));
         unset($this->franchisees);
-
-        if (! $isNew) {
-            $accounts->updateLoginId($franchisee, $oldSsm);
-            Flux::toast(variant: 'success', text: __('Franchisee saved.'));
-
-            return;
-        }
-
-        try {
-            $owner = $accounts->createAndInvite($franchisee);
-            Flux::toast(variant: 'success', text: __('Franchisee saved. Login details sent to :email.', ['email' => $owner->email]));
-        } catch (OwnerAccountException $e) {
-            Flux::toast(variant: 'warning', text: __('Franchisee saved, but no login was made: :reason', ['reason' => $e->getMessage()]));
-        }
-    }
-
-    /**
-     * Makes the owner's login if it is missing, or sends a new set-password link.
-     */
-    public function sendLogin(int $id, OwnerAccounts $accounts): void
-    {
-        Gate::authorize('franchisees.manage');
-        $franchisee = Franchisee::query()->findOrFail($id);
-
-        try {
-            $owner = $accounts->createAndInvite($franchisee);
-        } catch (OwnerAccountException $e) {
-            Flux::toast(variant: 'danger', text: $e->getMessage());
-
-            return;
-        }
-
-        Flux::toast(variant: 'success', text: __('Login details sent to :email.', ['email' => $owner->email]));
     }
 
     public function choosePlan(int $id): void
@@ -210,19 +192,29 @@ new #[Title('Franchisees')] class extends Component {
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <flux:heading size="xl" level="1">{{ __('Franchisees') }}</flux:heading>
-            <flux:text class="mt-1">{{ __('Companies that own franchise and Alacart outlets.') }}</flux:text>
+            <flux:text class="mt-1">{{ __('Companies, businesses and cooperatives that own franchise and Alacart outlets. Their people are on the Customers page.') }}</flux:text>
         </div>
         @can('franchisees.manage')
             <flux:button variant="primary" icon="plus" wire:click="edit">{{ __('New franchisee') }}</flux:button>
         @endcan
     </div>
 
-    <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search company, contact or SSM no.')" class="max-w-md" />
+    <div class="grid gap-3 md:grid-cols-4">
+        <div class="md:col-span-3">
+            <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('Search name, contact or SSM/SKM no.')" />
+        </div>
+        <flux:select wire:model.live="status">
+            <flux:select.option value="">{{ __('All') }}</flux:select.option>
+            <flux:select.option value="pending">{{ __('Waiting for verification') }}</flux:select.option>
+            <flux:select.option value="verified">{{ __('Verified') }}</flux:select.option>
+        </flux:select>
+    </div>
 
     <flux:table :paginate="$this->franchisees">
         <flux:table.columns>
-            <flux:table.column>{{ __('Company') }}</flux:table.column>
+            <flux:table.column>{{ __('Franchisee') }}</flux:table.column>
             <flux:table.column>{{ __('Contact') }}</flux:table.column>
+            <flux:table.column>{{ __('People') }}</flux:table.column>
             <flux:table.column>{{ __('Outlets') }}</flux:table.column>
             <flux:table.column>{{ __('Plan') }}</flux:table.column>
             <flux:table.column></flux:table.column>
@@ -232,9 +224,13 @@ new #[Title('Franchisees')] class extends Component {
                 @php($subscription = $franchisee->activeSubscription())
                 <flux:table.row :key="$franchisee->id">
                     <flux:table.cell>
-                        <div class="font-medium">{{ $franchisee->company_name }}</div>
+                        <flux:link :href="route('admin.franchisees.show', $franchisee)" wire:navigate class="font-medium">{{ $franchisee->company_name }}</flux:link>
+                        @unless ($franchisee->isVerified())
+                            <flux:badge size="sm" color="amber" class="ms-1">{{ __('Pending') }}</flux:badge>
+                        @endunless
                         <flux:text size="sm">
-                            {{ $franchisee->registration_no ? __('SSM :no', ['no' => $franchisee->registration_no]) : __('No SSM no.') }}
+                            {{ $franchisee->entityLabel() }}
+                            · {{ $franchisee->idLabel() }} {{ $franchisee->registration_no ?? '—' }}
                             @unless ($franchisee->is_active) · {{ __('Inactive') }} @endunless
                         </flux:text>
                     </flux:table.cell>
@@ -242,6 +238,7 @@ new #[Title('Franchisees')] class extends Component {
                         {{ $franchisee->contact_name ?? '—' }}
                         <flux:text size="sm">{{ $franchisee->phone }}</flux:text>
                     </flux:table.cell>
+                    <flux:table.cell>{{ $franchisee->customers_count }}</flux:table.cell>
                     <flux:table.cell>{{ $franchisee->outlets_count }}</flux:table.cell>
                     <flux:table.cell>
                         @if ($subscription)
@@ -258,14 +255,13 @@ new #[Title('Franchisees')] class extends Component {
                             <flux:button size="sm" variant="ghost" icon="credit-card" wire:click="choosePlan({{ $franchisee->id }})">{{ __('Plan') }}</flux:button>
                         @endcan
                         @can('franchisees.manage')
-                            <flux:button size="sm" variant="ghost" icon="envelope" wire:click="sendLogin({{ $franchisee->id }})" wire:confirm="{{ __('Send the owner a link to set their password?') }}">{{ __('Send login') }}</flux:button>
                             <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="edit({{ $franchisee->id }})">{{ __('Edit') }}</flux:button>
                         @endcan
                     </flux:table.cell>
                 </flux:table.row>
             @empty
                 <flux:table.row>
-                    <flux:table.cell colspan="5"><flux:text>{{ __('No franchisees yet.') }}</flux:text></flux:table.cell>
+                    <flux:table.cell colspan="6"><flux:text>{{ __('No franchisees yet.') }}</flux:text></flux:table.cell>
                 </flux:table.row>
             @endforelse
         </flux:table.rows>
@@ -275,15 +271,8 @@ new #[Title('Franchisees')] class extends Component {
         <flux:modal name="franchisee-form" class="w-full md:w-[36rem]">
             <form wire:submit="save" class="space-y-5">
                 <flux:heading size="lg">{{ $editingId ? __('Edit franchisee') : __('New franchisee') }}</flux:heading>
-                <div class="grid gap-4 md:grid-cols-2">
-                    <div class="md:col-span-2"><flux:input wire:model="company_name" :label="__('Company name')" required /></div>
-                    <flux:input wire:model="registration_no" :label="__('SSM registration no.')" :description="__('The owner signs in with this.')" :required="$editingId === null" />
-                    <flux:input wire:model="contact_name" :label="__('Contact person')" />
-                    <flux:input wire:model="phone" :label="__('Phone')" />
-                    <div class="md:col-span-2"><flux:input wire:model="email" type="email" :label="__('Owner\'s email')" :description="__('A new company\'s owner gets a link here to set their password.')" :required="$editingId === null" /></div>
-                    <div class="md:col-span-2"><flux:textarea wire:model="address" :label="__('Address')" rows="2" /></div>
-                    <div class="md:col-span-2"><flux:switch wire:model="is_active" :label="__('Active')" /></div>
-                </div>
+                @include('partials.franchisee-fields')
+                <flux:switch wire:model="is_active" :label="__('Active')" />
                 <div class="flex justify-end gap-2">
                     <flux:modal.close><flux:button variant="ghost">{{ __('Cancel') }}</flux:button></flux:modal.close>
                     <flux:button type="submit" variant="primary">{{ __('Save') }}</flux:button>

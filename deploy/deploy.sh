@@ -29,6 +29,7 @@ docker compose run --rm app php artisan lbmis:sync-permissions
 echo "==> Departments and opening templates (only fills what is missing)"
 docker compose run --rm app php artisan db:seed --class=OpeningTemplateSeeder --force
 docker compose run --rm app php artisan db:seed --class=SalesCompanySeeder --force
+docker compose run --rm app php artisan db:seed --class=PriceListSeeder --force
 
 echo "==> Starting containers"
 docker compose up -d --remove-orphans

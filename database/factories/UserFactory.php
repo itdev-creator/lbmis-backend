@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Customer;
 use App\Models\Franchisee;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -48,13 +49,23 @@ class UserFactory extends Factory
     }
 
     /**
-     * A franchise owner of the given (or a new) franchisee company.
+     * A verified customer (franchise owner role) of the given (or a new) franchisee,
+     * working on that franchisee.
      */
     public function franchiseOwner(?Franchisee $franchisee = null): static
     {
-        return $this->state(fn (array $attributes) => [
-            'franchisee_id' => $franchisee !== null ? $franchisee->id : Franchisee::factory(),
-        ])->role('franchise-owner');
+        return $this->role('franchise-owner')->afterCreating(function (User $user) use ($franchisee) {
+            $franchisee ??= Franchisee::factory()->create();
+
+            $customer = Customer::factory()->create([
+                'user_id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+            ]);
+            $customer->franchisees()->attach($franchisee->id, ['position' => 'owner', 'is_primary' => true]);
+
+            $user->forceFill(['franchisee_id' => $franchisee->id])->save();
+        });
     }
 
     public function inactive(): static

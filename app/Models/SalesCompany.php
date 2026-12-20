@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $next_tr_number
  */
 #[Fillable([
-    'code', 'booking_label', 'name', 'registration_no', 'address', 'phone', 'website',
+    'code', 'booking_label', 'name', 'registration_no', 'address', 'phone', 'website', 'logo_path',
     'bank_payee', 'bank_accounts', 'tr_prefix', 'next_tr_number', 'is_active',
 ])]
 class SalesCompany extends Model

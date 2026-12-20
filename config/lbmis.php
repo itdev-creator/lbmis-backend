@@ -36,6 +36,7 @@ return [
                 'openings.view', 'openings.manage', 'openings.work', 'openings.approve',
                 'machines.manage', 'vendors.manage',
                 'sales.view', 'sales.manage', 'sales.approve', 'sales.settings',
+                'customers.view', 'customers.manage',
             ],
         ],
         'admin-staff' => [
@@ -47,6 +48,7 @@ return [
                 'openings.view', 'openings.manage', 'openings.work',
                 'machines.manage', 'vendors.manage',
                 'sales.view', 'sales.manage',
+                'customers.view', 'customers.manage',
             ],
         ],
         'staff' => [
@@ -65,6 +67,7 @@ return [
                 'outlets.view',
                 'subscription.view-own',
                 'openings.view',
+                'customer.portal',
             ],
         ],
     ],
@@ -91,10 +94,56 @@ return [
         'openings.approve' => 'Give Management approvals in an opening, including go-live',
         'machines.manage' => 'Add and edit the machines at an outlet',
         'vendors.manage' => 'Manage vendors and in-house teams',
+        'customer.portal' => 'Customers: edit their own details and their franchisee companies',
+        'customers.view' => 'View customers (franchise owners, directors, partners)',
+        'customers.manage' => 'Create and edit customers, verify them and send their login',
         'sales.view' => 'View TR forms (Sales Confirmation Orders)',
         'sales.manage' => 'Fill in and submit TR forms',
         'sales.approve' => 'Approve or send back TR forms (sales manager)',
         'sales.settings' => 'Edit the selling companies, their bank details and TR numbers',
+    ],
+
+    /*
+    | Franchisee entity types (URS amendment, Dec 2026). The ID label is what the registration
+    | number is called for that type.
+    */
+    'franchisee_entities' => [
+        'company' => [
+            'label' => 'Company',
+            'id_label' => 'SSM ROC no.',
+            'subtypes' => [
+                'sdn_bhd' => 'Private Limited Company (Sdn Bhd)',
+                'bhd' => 'Public Limited Company (Bhd)',
+                'clg' => 'Company Limited by Guarantee (CLG)',
+                'unlimited' => 'Unlimited Company',
+                'foreign' => 'Foreign Company',
+            ],
+        ],
+        'business' => [
+            'label' => 'Business entity',
+            'id_label' => 'SSM ROB no.',
+            'subtypes' => [
+                'llp' => 'Limited Liability Partnership (LLP/PLT)',
+                'partnership' => 'General partnership',
+                'sole' => 'Sole proprietorship',
+            ],
+        ],
+        'cooperative' => [
+            'label' => 'Cooperative',
+            'id_label' => 'SKM ID',
+            'subtypes' => [
+                'koperasi' => 'Koperasi',
+            ],
+        ],
+    ],
+
+    // A customer's role in a franchisee.
+    'customer_positions' => [
+        'owner' => 'Owner',
+        'director' => 'Director',
+        'partner' => 'Partner',
+        'shareholder' => 'Shareholder',
+        'other' => 'Other',
     ],
 
     /*
@@ -115,33 +164,11 @@ return [
     'documents_disk' => env('DOCUMENTS_DISK', 'documents'),
 
     /*
-    | The TR form (Sales Confirmation Order). The standard items are the printed rows of the
-    | paper form; Sales fills in quantity and price, and can add other rows.
+    | The TR form (Sales Confirmation Order).
     */
     'sales' => [
         'sst_rate' => (float) env('SALES_SST_RATE', 8),
-        'standard_items' => [
-            'Washer-14KG (drum 9:1) Euro std',
-            'Washer-28KG (drum 9:1) Euro std',
-            'Washer-15KG Combo (drum 9:1) Euro std',
-            'Washer-27KG Combo (drum 9:1) Euro std',
-            'Stack Dryer - 15KG',
-            'Stack Dryer - 21KG',
-            'Single Dryer - 25KG',
-            'Token Changer',
-            'Chemical Dispenser',
-            'Branding',
-            'Renovation',
-            'Renovation Demolition',
-            'Transportation',
-            'Gas System',
-            'Lesen Suruhanjaya Tenaga (ST)',
-            'Token',
-            'Chemical',
-            'Laundrybag',
-            'Smart Controller Device',
-            'Chemical Vending Machine',
-        ],
+        // The item rows and machine models with prices are on Admin → Price list (price_items table).
         'important_notes' => [
             'Administration fee shall be imposed 20% for cancellation of order.',
             'Validity of the order subject to successful clearance of cheque/payment.',

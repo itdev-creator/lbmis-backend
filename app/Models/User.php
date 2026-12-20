@@ -6,9 +6,11 @@ use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -113,14 +115,47 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     }
 
     /**
-     * Turns an SSM number into the login ID form: capitals and digits only, so
-     * "202301012345 (1234567-A)" and "2023 0101 2345 (1234567A)" are the same login.
+     * Staff only: everyone except customer (franchise owner) logins.
+     *
+     * @param  Builder<User>  $query
+     * @return Builder<User>
      */
-    public static function loginIdFromSsm(?string $ssm): ?string
+    public function scopeStaff(Builder $query): Builder
     {
-        $id = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $ssm));
+        return $query->whereDoesntHave('roles', fn ($q) => $q->where('name', Role::FRANCHISE_OWNER));
+    }
 
-        return $id === null || $id === '' ? null : $id;
+    /**
+     * The customer record of a customer (franchise owner) login.
+     *
+     * @return HasOne<Customer, $this>
+     */
+    public function customer(): HasOne
+    {
+        return $this->hasOne(Customer::class);
+    }
+
+    /**
+     * Franchisees a customer may act for: verified, and linked to their verified customer record.
+     * Staff have none.
+     *
+     * @return list<int>
+     */
+    public function franchiseeIds(): array
+    {
+        return $this->customer?->verifiedFranchiseeIds() ?? [];
+    }
+
+    /**
+     * Chooses which of their franchisees a customer is working on (plan, payments).
+     */
+    public function switchFranchisee(?int $franchiseeId): void
+    {
+        $ids = $this->franchiseeIds();
+        $chosen = $franchiseeId !== null && in_array($franchiseeId, $ids, true) ? $franchiseeId : ($ids[0] ?? null);
+
+        // forceFill: database IDs are positive, which the property's type expects.
+        $this->forceFill(['franchisee_id' => $chosen])->save();
     }
 
     public function isFranchiseOwner(): bool
@@ -144,6 +179,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             return true;
         }
 
-        return $this->franchisee?->hasModule($module) ?? false;
+        // Any of the customer's franchisees with a plan that includes the module.
+        foreach ($this->franchiseeIds() as $id) {
+            if (Franchisee::query()->find($id)?->hasModule($module)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

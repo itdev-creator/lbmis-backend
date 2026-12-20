@@ -5,12 +5,19 @@ use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 new #[Title('Sales companies')] class extends Component {
+    use WithFileUploads;
+
     public ?int $editingId = null;
+    public ?UploadedFile $logo = null;
     public string $booking_label = '';
     public string $name = '';
     public string $registration_no = '';
@@ -32,12 +39,21 @@ new #[Title('Sales companies')] class extends Component {
         return SalesCompany::query()->withCount('salesOrders')->orderBy('id')->get();
     }
 
+    public function create(): void
+    {
+        Gate::authorize('sales.settings');
+        $this->resetValidation();
+        $this->reset(['editingId', 'logo', 'booking_label', 'name', 'registration_no', 'address', 'phone', 'website', 'bank_payee', 'bank_accounts', 'tr_prefix', 'next_tr_number', 'is_active']);
+        Flux::modal('company-form')->show();
+    }
+
     public function edit(int $id): void
     {
         Gate::authorize('sales.settings');
         $company = SalesCompany::query()->findOrFail($id);
 
         $this->resetValidation();
+        $this->reset('logo');
         $this->editingId = $company->id;
         foreach (['booking_label', 'name', 'registration_no', 'address', 'phone', 'website', 'bank_payee', 'bank_accounts', 'tr_prefix'] as $field) {
             $this->{$field} = (string) $company->{$field};
@@ -51,7 +67,6 @@ new #[Title('Sales companies')] class extends Component {
     public function save(): void
     {
         Gate::authorize('sales.settings');
-        abort_if($this->editingId === null, 404);
 
         $validated = $this->validate([
             'booking_label' => ['required', 'string', 'max:60'],
@@ -65,24 +80,58 @@ new #[Title('Sales companies')] class extends Component {
             'tr_prefix' => ['required', 'string', 'max:10', 'alpha_num', Rule::unique('sales_companies', 'tr_prefix')->ignore($this->editingId)],
             'next_tr_number' => ['required', 'integer', 'min:1', 'max:999999'],
             'is_active' => ['boolean'],
+            'logo' => ['nullable', 'image', 'max:2048'],
         ]);
+        unset($validated['logo']);
 
         $data = array_map(fn ($value) => $value === '' ? null : $value, $validated);
         $data['tr_prefix'] = strtoupper((string) $validated['tr_prefix']);
         $data['next_tr_number'] = (int) $validated['next_tr_number'];
 
-        SalesCompany::query()->findOrFail($this->editingId)->update($data);
+        $company = $this->editingId !== null
+            ? SalesCompany::query()->findOrFail($this->editingId)
+            : new SalesCompany(['code' => $this->newCode($data['booking_label'])]);
+        $company->fill($data);
+
+        // The brand's logo, printed as the TR form's letterhead.
+        if ($this->logo instanceof UploadedFile) {
+            $disk = (string) config('lbmis.documents_disk', 'documents');
+            $path = Storage::disk($disk)->putFile('sales-companies', $this->logo);
+            if ($path !== false) {
+                if ($company->logo_path) {
+                    Storage::disk($disk)->delete($company->logo_path);
+                }
+                $company->logo_path = $path;
+            }
+        }
+
+        $company->save();
+        $this->reset('logo');
 
         Flux::modal('company-form')->close();
         Flux::toast(variant: 'success', text: __('Company saved.'));
         unset($this->companies);
     }
+
+    private function newCode(string $label): string
+    {
+        $base = Str::slug($label, '') ?: 'brand';
+        $code = $base;
+        for ($i = 2; SalesCompany::query()->where('code', $code)->exists(); $i++) {
+            $code = $base.$i;
+        }
+
+        return $code;
+    }
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
-    <div>
-        <flux:heading size="xl" level="1">{{ __('Sales companies') }}</flux:heading>
-        <flux:text class="mt-1">{{ __('The company that issues the TR form for each brand, with its bank details and TR numbering.') }}</flux:text>
+    <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <flux:heading size="xl" level="1">{{ __('Sales companies') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('Each brand a buyer can book, the company that issues its TR form, its logo for the letterhead, bank details and TR numbering.') }}</flux:text>
+        </div>
+        <flux:button variant="primary" icon="plus" wire:click="create">{{ __('New brand') }}</flux:button>
     </div>
 
     <flux:table>
@@ -97,7 +146,14 @@ new #[Title('Sales companies')] class extends Component {
         <flux:table.rows>
             @foreach ($this->companies as $company)
                 <flux:table.row :key="$company->id">
-                    <flux:table.cell class="font-medium">{{ $company->booking_label }}</flux:table.cell>
+                    <flux:table.cell>
+                        <div class="flex items-center gap-2">
+                            @if ($company->logo_path)
+                                <img src="{{ route('sales-companies.logo', $company) }}" alt="" class="h-8 w-auto max-w-24 object-contain">
+                            @endif
+                            <span class="font-medium">{{ $company->booking_label }}</span>
+                        </div>
+                    </flux:table.cell>
                     <flux:table.cell>
                         {{ $company->name }}
                         @if ($company->registration_no) <flux:text size="sm">{{ $company->registration_no }}</flux:text> @endif
@@ -121,7 +177,7 @@ new #[Title('Sales companies')] class extends Component {
 
     <flux:modal name="company-form" class="w-full md:w-[40rem]">
         <form wire:submit="save" class="space-y-5">
-            <flux:heading size="lg">{{ __('Edit company') }}</flux:heading>
+            <flux:heading size="lg">{{ $editingId ? __('Edit brand and company') : __('New brand') }}</flux:heading>
             <div class="grid gap-4 md:grid-cols-2">
                 <flux:input wire:model="booking_label" :label="__('Brand booked')" required />
                 <flux:input wire:model="name" :label="__('Company name')" required />
@@ -135,6 +191,11 @@ new #[Title('Sales companies')] class extends Component {
                 </div>
                 <flux:input wire:model="tr_prefix" :label="__('TR no. prefix')" required />
                 <flux:input wire:model="next_tr_number" type="number" min="1" :label="__('Next TR number')" :description="__('Set this to carry on from the paper forms.')" required />
+                <div class="md:col-span-2">
+                    <flux:text size="sm" class="mb-1 font-medium">{{ __('Brand logo (letterhead)') }}</flux:text>
+                    <input type="file" wire:model="logo" accept="image/*" class="block w-full text-sm file:me-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm dark:file:bg-zinc-700" />
+                    @error('logo') <flux:text size="sm" class="mt-1 text-red-600">{{ $message }}</flux:text> @enderror
+                </div>
                 <flux:switch wire:model="is_active" :label="__('In use')" />
             </div>
             <div class="flex justify-end gap-2">

@@ -142,7 +142,12 @@ new #[Title('My subscription')] class extends Component {
 <div class="flex w-full max-w-4xl flex-col gap-6">
     <div>
         <flux:heading size="xl" level="1">{{ __('My subscription') }}</flux:heading>
-        <flux:text class="mt-1">{{ auth()->user()->franchisee?->company_name }}</flux:text>
+        <flux:text class="mt-1">
+            {{ auth()->user()->franchisee?->company_name ?? __('No verified company yet') }}
+            @if (count(auth()->user()->franchiseeIds()) > 1)
+                · <flux:link :href="route('customer.profile')" wire:navigate>{{ __('Switch company') }}</flux:link>
+            @endif
+        </flux:text>
     </div>
 
     @if (session('module_locked'))

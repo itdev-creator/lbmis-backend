@@ -57,8 +57,10 @@ new #[Title('Users')] class extends Component {
     #[Computed]
     public function roles(): array
     {
+        // Customer logins are managed on the Customers page.
         return Role::query()
             ->where('guard_name', 'web')
+            ->where('name', '!=', Role::FRANCHISE_OWNER)
             ->orderByDesc('is_system')
             ->orderBy('label')
             ->get()
@@ -84,8 +86,9 @@ new #[Title('Users')] class extends Component {
     public function users(): LengthAwarePaginator
     {
         return User::query()
-            ->with(['roles', 'department', 'franchisee'])
+            ->with(['roles', 'department'])
             ->withCount('assignedOutlets')
+            ->whereDoesntHave('roles', fn ($q) => $q->where('name', Role::FRANCHISE_OWNER))
             ->when($this->search !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->whereLike('name', "%{$this->search}%")
                 ->orWhereLike('email', "%{$this->search}%")))
@@ -194,15 +197,10 @@ new #[Title('Users')] class extends Component {
             'phone' => ['nullable', 'string', 'max:30'],
             'role' => ['required', Rule::in(array_keys($this->roles))],
             'department_id' => ['nullable', 'integer', 'exists:departments,id'],
-            'franchisee_id' => $this->role === 'franchise-owner'
-                ? ['required', 'integer', 'exists:franchisees,id']
-                : ['nullable'],
             'password' => $this->editingId === null
                 ? ['required', 'string', Password::default()]
                 : ['nullable', 'string', Password::default()],
             'is_active' => ['boolean'],
-        ], [
-            'franchisee_id.required' => __('A franchise owner must belong to a franchisee company.'),
         ]);
 
         /** @var User $me */
@@ -220,7 +218,7 @@ new #[Title('Users')] class extends Component {
             'email' => $validated['email'],
             'phone' => $validated['phone'] ?: null,
             'department_id' => $validated['department_id'] ? (int) $validated['department_id'] : null,
-            'franchisee_id' => $validated['role'] === 'franchise-owner' ? (int) $validated['franchisee_id'] : null,
+            'franchisee_id' => null,
             'is_active' => $validated['is_active'],
         ]);
 
@@ -257,7 +255,7 @@ new #[Title('Users')] class extends Component {
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
             <flux:heading size="xl" level="1">{{ __('Users') }}</flux:heading>
-            <flux:text class="mt-1">{{ __('Each user has one role. The role decides which pages and outlets they can see.') }}</flux:text>
+            <flux:text class="mt-1">{{ __('Staff logins. Each user has one role, which decides the pages and outlets they see. Customer logins are on the Customers page.') }}</flux:text>
         </div>
         <flux:button variant="primary" icon="plus" wire:click="create">{{ __('New user') }}</flux:button>
     </div>
@@ -278,7 +276,7 @@ new #[Title('Users')] class extends Component {
         <flux:table.columns>
             <flux:table.column>{{ __('Name') }}</flux:table.column>
             <flux:table.column>{{ __('Role') }}</flux:table.column>
-            <flux:table.column>{{ __('Department / franchisee') }}</flux:table.column>
+            <flux:table.column>{{ __('Department') }}</flux:table.column>
             <flux:table.column>{{ __('Status') }}</flux:table.column>
             <flux:table.column></flux:table.column>
         </flux:table.columns>
@@ -295,7 +293,7 @@ new #[Title('Users')] class extends Component {
                             <flux:text size="sm">{{ trans_choice(':count outlet|:count outlets', $user->assigned_outlets_count, ['count' => $user->assigned_outlets_count]) }}</flux:text>
                         @endif
                     </flux:table.cell>
-                    <flux:table.cell>{{ $user->franchisee?->company_name ?? $user->department?->name ?? '—' }}</flux:table.cell>
+                    <flux:table.cell>{{ $user->department?->name ?? '—' }}</flux:table.cell>
                     <flux:table.cell>
                         @if ($user->is_active)
                             <flux:badge size="sm" color="green">{{ __('Active') }}</flux:badge>
@@ -326,23 +324,13 @@ new #[Title('Users')] class extends Component {
                     @endforeach
                 </flux:select>
 
-                @if ($role === 'franchise-owner')
-                    <div class="md:col-span-2">
-                        <flux:select wire:model.live="franchisee_id" :label="__('Franchisee company')" :placeholder="__('Choose franchisee...')">
-                            @foreach ($this->franchisees as $franchisee)
-                                <flux:select.option :value="$franchisee->id">{{ $franchisee->company_name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-                    </div>
-                @else
-                    <div class="md:col-span-2">
-                        <flux:select wire:model.live="department_id" :label="__('Department')" :placeholder="__('No department')">
-                            @foreach ($this->departments as $department)
-                                <flux:select.option :value="$department->id">{{ $department->name }}</flux:select.option>
-                            @endforeach
-                        </flux:select>
-                    </div>
-                @endif
+                <div class="md:col-span-2">
+                    <flux:select wire:model.live="department_id" :label="__('Department')" :placeholder="__('No department')">
+                        @foreach ($this->departments as $department)
+                            <flux:select.option :value="(string) $department->id">{{ $department->name }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                </div>
 
                 @if (in_array($role, $this->assignedScopeRoles, true))
                     <div class="space-y-2 md:col-span-2">
