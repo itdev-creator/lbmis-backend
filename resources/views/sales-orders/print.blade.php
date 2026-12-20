@@ -10,6 +10,7 @@
         .sheet { background: #fff; width: 210mm; min-height: 297mm; margin: 16px auto; padding: 12mm; }
         .head { display: flex; justify-content: space-between; gap: 16px; }
         .brand { font-size: 22px; font-weight: 700; letter-spacing: .5px; }
+        .logo { max-height: 64px; max-width: 240px; object-fit: contain; display: block; }
         .title { font-size: 16px; font-weight: 700; margin-top: 4px; }
         .company { text-align: left; max-width: 60%; }
         .company .name { font-weight: 700; font-size: 12px; }
@@ -46,7 +47,11 @@
     <div class="sheet">
         <div class="head">
             <div>
-                <div class="brand">{{ strtoupper($company->booking_label) }}</div>
+                @if ($company->logo_path)
+                    <img src="{{ route('sales-companies.logo', $company) }}" alt="{{ $company->booking_label }}" class="logo">
+                @else
+                    <div class="brand">{{ strtoupper($company->booking_label) }}</div>
+                @endif
                 <div class="title">{{ __('SALES CONFIRMATION ORDER') }}</div>
             </div>
             <div class="company">
@@ -84,7 +89,7 @@
                 @foreach ($rows as $row)
                     <tr>
                         <td>{{ $row['description'] }}</td>
-                        <td>{{ $row['item']?->details }}</td>
+                        <td>{{ collect([$row['item']?->model, $row['item']?->details])->filter()->join(' · ') }}</td>
                         <td class="num">{{ $row['item']?->quantity }}</td>
                         <td class="num">{{ $row['item'] ? number_format((float) $row['item']->unit_price, 2) : '' }}</td>
                         <td class="num">{{ $row['item'] ? number_format((float) $row['item']->total, 2) : '' }}</td>
@@ -102,7 +107,7 @@
         <div class="line"><span class="label">{{ __('Outlet address') }} :</span><span class="value">{!! nl2br(e((string) $order->outlet_address)) !!}</span></div>
 
         <div class="sign">
-            <div><div class="who">{{ $order->salesPerson?->name }}</div>{{ __('SALES PERSON') }}<br><span class="muted">{{ __('Order taken by') }}</span></div>
+            <div><div class="who">{{ $order->salesPerson?->name }}@if ($order->salesPerson?->phone) · {{ $order->salesPerson->phone }}@endif</div>{{ __('SALES PERSON') }}<br><span class="muted">{{ __('Order taken by') }}</span></div>
             <div><div class="who">{{ $order->approver?->name }}@if ($order->approved_at) · {{ $order->approved_at->format('d/m/Y') }}@endif</div>{{ __('SALES MANAGER') }}<br><span class="muted">{{ __('Approved by') }}</span></div>
             <div><div class="who">{{ $order->confirmed_by_name }}@if ($order->confirmed_at) · {{ $order->confirmed_at->format('d/m/Y') }}@endif</div>{{ __('CUSTOMER') }}<br><span class="muted">{{ __('Confirmed by') }}</span></div>
         </div>

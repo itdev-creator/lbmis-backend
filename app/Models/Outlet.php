@@ -107,9 +107,10 @@ class Outlet extends Model
         return match ($user->outletScope()) {
             'all' => $query,
             'assigned' => $query->whereHas('assignedUsers', fn ($q) => $q->whereKey($user->getKey())),
-            'owned' => $user->franchisee_id === null
+            // Customers: outlets of every verified franchisee they belong to.
+            'owned' => ($ids = $user->franchiseeIds()) === []
                 ? $query->whereRaw('1 = 0')
-                : $query->where('franchisee_id', $user->franchisee_id),
+                : $query->whereIn('franchisee_id', $ids),
             default => $query->whereRaw('1 = 0'),
         };
     }

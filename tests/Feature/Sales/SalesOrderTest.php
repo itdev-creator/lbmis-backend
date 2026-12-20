@@ -5,8 +5,10 @@ namespace Tests\Feature\Sales;
 use App\Enums\OutletStage;
 use App\Enums\SalesOrderStatus;
 use App\Enums\TaskStatus;
+use App\Models\Customer;
 use App\Models\Franchisee;
 use App\Models\Outlet;
+use App\Models\PriceItem;
 use App\Models\SalesCompany;
 use App\Models\SalesOrder;
 use App\Models\User;
@@ -14,6 +16,7 @@ use App\Services\Openings\OpeningWorkflow;
 use App\Services\Sales\SalesOrderException;
 use App\Services\Sales\SalesOrders;
 use Database\Seeders\OpeningTemplateSeeder;
+use Database\Seeders\PriceListSeeder;
 use Database\Seeders\SalesCompanySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -35,7 +38,7 @@ class SalesOrderTest extends TestCase
     {
         parent::setUp();
         $this->artisan('lbmis:sync-permissions')->assertSuccessful();
-        $this->seed([OpeningTemplateSeeder::class, SalesCompanySeeder::class]);
+        $this->seed([OpeningTemplateSeeder::class, SalesCompanySeeder::class, PriceListSeeder::class]);
         Storage::fake('documents');
 
         $this->sales = User::factory()->role('admin-staff')->create();
@@ -84,6 +87,52 @@ class SalesOrderTest extends TestCase
         $this->assertSame('60479.98', $order->grand_total);
         $this->assertSame('30000.00', $order->amount_received);
         $this->assertSame($this->sales->id, $order->sales_person_id);
+    }
+
+    public function test_picking_a_model_fills_in_its_price_from_the_price_list(): void
+    {
+        $washer = PriceItem::query()->where('description', 'Washer-14KG (drum 9:1) Euro std')->firstOrFail();
+        $washer->models()->where('model', 'IA135')->update(['unit_price' => '15800.00']);
+
+        Livewire::actingAs($this->sales)->test('pages::sales-orders.form')
+            ->assertSet('items.0.description', 'Washer-14KG (drum 9:1) Euro std')
+            ->set('items.0.model', 'IA135')
+            ->assertSet('items.0.unit_price', '15800.00')
+            ->set('items.0.quantity', '2')
+            ->set('customer_name', 'Tan Ah Kow')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $item = SalesOrder::query()->sole()->items()->sole();
+        $this->assertSame('IA135', $item->model);
+        $this->assertSame('31600.00', $item->total);
+    }
+
+    public function test_customer_is_picked_from_the_database_and_fills_in_the_form(): void
+    {
+        $franchisee = Franchisee::factory()->create();
+        $customer = Customer::factory()->create(['name' => 'Lim Mei Ling', 'id_number' => '850505-10-1234', 'phone' => '012-3456789']);
+        $customer->franchisees()->attach($franchisee->id, ['position' => 'owner', 'is_primary' => true]);
+
+        Livewire::actingAs($this->sales)->test('pages::sales-orders.form')
+            ->set('customerSearch', 'Lim Mei')
+            ->assertSee('Lim Mei Ling')
+            ->call('pickCustomer', $customer->id)
+            ->assertSet('received_from', 'Lim Mei Ling')
+            ->assertSet('customer_name', 'Lim Mei Ling')
+            ->assertSet('ic_number', '850505-10-1234')
+            ->assertSet('contact_no', '012-3456789')
+            ->assertSet('franchisee_id', (string) $franchisee->id)
+            ->set('items.10.quantity', '1')
+            ->set('items.10.unit_price', '500')
+            ->set('receipts', [UploadedFile::fake()->image('receipt.jpg')])
+            ->set('quotations', [UploadedFile::fake()->create('quote.pdf', 50, 'application/pdf')])
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $order = SalesOrder::query()->with('files')->sole();
+        $this->assertSame($customer->id, $order->customer_id);
+        $this->assertEqualsCanonicalizing(['receipt', 'quotation'], $order->files->pluck('kind')->all());
     }
 
     public function test_submitting_gives_each_company_its_own_running_tr_number(): void

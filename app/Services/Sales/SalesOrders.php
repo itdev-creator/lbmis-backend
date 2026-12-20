@@ -25,7 +25,7 @@ class SalesOrders
      * Creates or updates a draft with its items. Rows with no quantity are dropped.
      *
      * @param  array<string, mixed>  $data  form fields, already validated
-     * @param  list<array{description: string, details?: string|null, quantity: int|string, unit_price: string|int|float}>  $items
+     * @param  list<array{description: string, model?: string|null, details?: string|null, quantity: int|string, unit_price: string|int|float}>  $items
      */
     public function saveDraft(?SalesOrder $order, array $data, array $items, User $by): SalesOrder
     {
@@ -45,6 +45,7 @@ class SalesOrders
             $rows[] = [
                 'sort' => count($rows) + 1,
                 'description' => $description,
+                'model' => isset($item['model']) && trim((string) $item['model']) !== '' ? trim((string) $item['model']) : null,
                 'details' => isset($item['details']) && trim((string) $item['details']) !== '' ? trim((string) $item['details']) : null,
                 'quantity' => $quantity,
                 'unit_price' => self::fromSen($unitSen),
@@ -164,9 +165,14 @@ class SalesOrders
 
     /**
      * @param  list<UploadedFile>  $files
+     * @param  string  $kind  signed_copy | receipt | quotation
      */
-    public function attach(SalesOrder $order, array $files, User $by): void
+    public function attach(SalesOrder $order, array $files, User $by, string $kind = 'signed_copy'): void
     {
+        if (! array_key_exists($kind, SalesOrder::FILE_KINDS)) {
+            throw new SalesOrderException(__('Unknown file type.'));
+        }
+
         $disk = (string) config('lbmis.documents_disk', 'documents');
 
         foreach ($files as $file) {
@@ -176,6 +182,7 @@ class SalesOrders
             }
 
             $order->files()->create([
+                'kind' => $kind,
                 'disk' => $disk,
                 'path' => $path,
                 'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),

@@ -116,7 +116,7 @@ new #[Title('Opening')] class extends Component {
 
         return User::query()
             ->where('is_active', true)
-            ->whereNull('franchisee_id')
+            ->staff()
             ->when($task?->department_id, fn ($q, $departmentId) => $q->where('department_id', $departmentId))
             ->orderBy('name')
             ->get();
@@ -312,7 +312,7 @@ new #[Title('Opening')] class extends Component {
         abort_unless($this->permissions()->canManage($this->user(), $task), 403);
 
         $this->validate([
-            'assignee_id' => ['nullable', 'integer', Rule::exists('users', 'id')->whereNull('franchisee_id')],
+            'assignee_id' => ['nullable', 'integer', Rule::in(User::query()->staff()->pluck('id')->map(fn ($id) => (string) $id)->all())],
             'vendor_id' => ['nullable', 'integer', Rule::exists('vendors', 'id')],
         ]);
 

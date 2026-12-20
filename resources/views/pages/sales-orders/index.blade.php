@@ -10,7 +10,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-new #[Title('TR forms')] class extends Component {
+new #[Title('Sales Confirmation Orders (TR)')] class extends Component {
     use WithPagination;
 
     #[Url]
@@ -60,11 +60,11 @@ new #[Title('TR forms')] class extends Component {
 <div class="flex w-full flex-col gap-6">
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <flux:heading size="xl" level="1">{{ __('TR forms') }}</flux:heading>
-            <flux:text class="mt-1">{{ __('Sales Confirmation Orders for outlet bookings.') }}</flux:text>
+            <flux:heading size="xl" level="1">{{ __('Sales Confirmation Orders (TR)') }}</flux:heading>
+            <flux:text class="mt-1">{{ __('TR forms for outlet bookings.') }}</flux:text>
         </div>
         @can('sales.manage')
-            <flux:button variant="primary" icon="plus" :href="route('sales-orders.create')" wire:navigate>{{ __('New TR form') }}</flux:button>
+            <flux:button variant="primary" icon="plus" :href="route('sales-orders.create')" wire:navigate>{{ __('New Sales Confirmation Order (TR)') }}</flux:button>
         @endcan
     </div>
 

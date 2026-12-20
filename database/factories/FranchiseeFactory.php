@@ -17,12 +17,20 @@ class FranchiseeFactory extends Factory
     {
         return [
             'company_name' => fake()->company().' Sdn Bhd',
-            'registration_no' => (string) fake()->numerify('20##01######'),
+            'entity_type' => 'company',
+            'entity_subtype' => 'sdn_bhd',
+            'status' => 'verified',
+            'registration_no' => (string) fake()->unique()->numerify('20##01######'),
             'contact_name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'phone' => fake()->numerify('01#-#######'),
             'address' => fake()->address(),
             'is_active' => true,
         ];
+    }
+
+    public function pending(): static
+    {
+        return $this->state(fn (array $attributes) => ['status' => 'pending']);
     }
 }

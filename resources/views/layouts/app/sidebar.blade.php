@@ -33,6 +33,11 @@
                             {{ __('TR forms') }}
                         </flux:sidebar.item>
                     @endcan
+                    @can('customer.portal')
+                        <flux:sidebar.item icon="identification" :href="route('customer.profile')" :current="request()->routeIs('customer.profile')" wire:navigate>
+                            {{ __('My details and companies') }}
+                        </flux:sidebar.item>
+                    @endcan
                     @can('subscription.view-own')
                         <flux:sidebar.item icon="credit-card" :href="route('subscription.show')" :current="request()->routeIs('subscription.*')" wire:navigate>
                             {{ __('My subscription') }}
@@ -40,10 +45,15 @@
                     @endcan
                 </flux:sidebar.group>
 
-                @canany(['roles.manage', 'users.manage', 'franchisees.view', 'plans.manage', 'departments.manage', 'payments.view', 'vendors.manage', 'sales.settings'])
+                @canany(['roles.manage', 'users.manage', 'customers.view', 'franchisees.view', 'plans.manage', 'departments.manage', 'payments.view', 'vendors.manage', 'sales.settings'])
                     <flux:sidebar.group :heading="__('Administration')" class="grid">
+                        @can('customers.view')
+                            <flux:sidebar.item icon="user-group" :href="route('admin.customers')" :current="request()->routeIs('admin.customers*')" wire:navigate>
+                                {{ __('Customers') }}
+                            </flux:sidebar.item>
+                        @endcan
                         @can('franchisees.view')
-                            <flux:sidebar.item icon="building-office-2" :href="route('admin.franchisees')" :current="request()->routeIs('admin.franchisees')" wire:navigate>
+                            <flux:sidebar.item icon="building-office-2" :href="route('admin.franchisees')" :current="request()->routeIs('admin.franchisees*')" wire:navigate>
                                 {{ __('Franchisees') }}
                             </flux:sidebar.item>
                         @endcan
@@ -58,8 +68,11 @@
                             </flux:sidebar.item>
                         @endcan
                         @can('sales.settings')
-                            <flux:sidebar.item icon="building-office-2" :href="route('admin.sales-companies')" :current="request()->routeIs('admin.sales-companies')" wire:navigate>
+                            <flux:sidebar.item icon="building-storefront" :href="route('admin.sales-companies')" :current="request()->routeIs('admin.sales-companies')" wire:navigate>
                                 {{ __('Sales companies') }}
+                            </flux:sidebar.item>
+                            <flux:sidebar.item icon="tag" :href="route('admin.price-list')" :current="request()->routeIs('admin.price-list')" wire:navigate>
+                                {{ __('Price list') }}
                             </flux:sidebar.item>
                         @endcan
                         @can('vendors.manage')

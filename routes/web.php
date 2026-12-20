@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\GkashController;
 use App\Http\Controllers\OpeningFileController;
 use App\Http\Controllers\PaymentRedirectController;
+use App\Http\Controllers\SalesCompanyLogoController;
 use App\Http\Controllers\SalesOrderFileController;
 use App\Http\Controllers\SalesOrderPrintController;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -22,8 +24,21 @@ Route::withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, Pr
         Route::match(['get', 'post'], 'return', [GkashController::class, 'return'])->name('return');
     });
 
+// Franchise customers sign up themselves; staff verify them before they see any outlet.
+Route::livewire('register', 'pages::auth.customer-register')
+    ->middleware(['guest', 'throttle:10,1'])
+    ->name('customer.register');
+
 Route::middleware(['auth', 'verified', 'active'])->group(function () {
     Route::livewire('dashboard', 'pages::dashboard')->name('dashboard');
+
+    // Customers: their own details and franchisee companies.
+    Route::livewire('my-details', 'pages::customer.profile')
+        ->middleware('can:customer.portal')
+        ->name('customer.profile');
+
+    // Customer and franchisee documents (IC, SSM). Access is checked per file.
+    Route::get('documents/{document}', DocumentController::class)->name('documents.show');
 
     Route::livewire('outlets', 'pages::outlets.index')
         ->middleware(['can:outlets.view', 'module:outlets'])
@@ -45,6 +60,7 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::livewire('sales-orders/{salesOrder}/edit', 'pages::sales-orders.form')->middleware('can:sales.manage')->name('sales-orders.edit');
         Route::get('sales-orders/{salesOrder}/print', SalesOrderPrintController::class)->name('sales-orders.print');
         Route::get('sales-order-files/{file}', SalesOrderFileController::class)->name('sales-orders.files.show');
+        Route::get('sales-companies/{company}/logo', SalesCompanyLogoController::class)->name('sales-companies.logo');
     });
 
     // Franchise owners: their plan and the modules it unlocks.
@@ -68,6 +84,22 @@ Route::middleware(['auth', 'verified', 'active'])->group(function () {
         Route::livewire('departments', 'pages::admin.departments')
             ->middleware('can:departments.manage')
             ->name('departments');
+
+        Route::livewire('customers', 'pages::admin.customers')
+            ->middleware('can:customers.view')
+            ->name('customers');
+
+        Route::livewire('customers/{customer}', 'pages::admin.customer-show')
+            ->middleware('can:customers.view')
+            ->name('customers.show');
+
+        Route::livewire('franchisees/{franchisee}', 'pages::admin.franchisee-show')
+            ->middleware('can:franchisees.view')
+            ->name('franchisees.show');
+
+        Route::livewire('price-list', 'pages::admin.price-list')
+            ->middleware('can:sales.settings')
+            ->name('price-list');
 
         Route::livewire('franchisees', 'pages::admin.franchisees')
             ->middleware('can:franchisees.view')

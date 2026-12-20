@@ -21,6 +21,7 @@ new #[Title('TR form')] class extends Component {
     public string $reason = '';
     public string $confirmed_by_name = '';
     public string $confirmed_at = '';
+    public string $fileKind = 'signed_copy';
     /** @var list<UploadedFile> */
     public array $files = [];
 
@@ -119,22 +120,23 @@ new #[Title('TR form')] class extends Component {
     {
         Gate::authorize('sales.manage');
         $this->validate([
+            'fileKind' => ['required', 'in:'.implode(',', array_keys(SalesOrder::FILE_KINDS))],
             'files' => ['required', 'array', 'max:10'],
-            'files.*' => ['file', 'max:10240', 'mimes:jpg,jpeg,png,webp,heic,pdf'],
+            'files.*' => ['file', 'max:10240', 'mimes:jpg,jpeg,png,webp,heic,pdf,doc,docx,xls,xlsx'],
         ]);
-        $this->run(fn () => $orders->attach($this->salesOrder, array_values($this->files), $this->user()), __('Uploaded.'));
+        $this->run(fn () => $orders->attach($this->salesOrder, array_values($this->files), $this->user(), $this->fileKind), __('Uploaded.'));
     }
 }; ?>
 
 <div class="flex w-full flex-col gap-6">
     @php
-        $order = $salesOrder->loadMissing(['company', 'items', 'files', 'salesPerson', 'approver', 'franchisee', 'outlet.opening']);
+        $order = $salesOrder->loadMissing(['company', 'items', 'files', 'salesPerson', 'approver', 'franchisee', 'customer', 'outlet.opening']);
         $company = $order->company;
     @endphp
 
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
-            <flux:link :href="route('sales-orders.index')" wire:navigate class="text-sm">{{ __('TR forms') }}</flux:link>
+            <flux:link :href="route('sales-orders.index')" wire:navigate class="text-sm">{{ __('Sales Confirmation Orders') }}</flux:link>
             <flux:heading size="xl" level="1" class="mt-1">{{ $order->displayNo() }} · {{ $order->customer_name }}</flux:heading>
             <flux:text class="mt-1">{{ $company->booking_label }} — {{ $company->name }} · {{ $order->order_date->format('d M Y') }}</flux:text>
         </div>
@@ -186,7 +188,7 @@ new #[Title('TR form')] class extends Component {
 
     <div class="grid gap-4 md:grid-cols-3">
         <flux:card class="space-y-1">
-            <flux:heading size="sm">{{ __('Payment received') }}</flux:heading>
+            <flux:heading size="sm">{{ __('Deposit payment received') }}</flux:heading>
             <flux:text>{{ __('From') }}: {{ $order->received_from ?? '—' }}</flux:text>
             <flux:text>{{ __('Amount') }}: {{ \App\Models\SalesOrder::money($order->amount_received) }}</flux:text>
             <flux:text>{{ __('By') }}: {{ \App\Models\SalesOrder::PAYMENT_METHODS[$order->payment_method] ?? '—' }}@if ($order->payment_reference) ({{ $order->payment_reference }})@endif</flux:text>
@@ -194,13 +196,20 @@ new #[Title('TR form')] class extends Component {
         </flux:card>
         <flux:card class="space-y-1">
             <flux:heading size="sm">{{ __('Customer') }}</flux:heading>
-            <flux:text>{{ $order->customer_name }}@if ($order->ic_number) · {{ __('IC') }} {{ $order->ic_number }}@endif</flux:text>
+            <flux:text>
+                @if ($order->customer && auth()->user()->can('customers.view'))
+                    <flux:link :href="route('admin.customers.show', $order->customer)" wire:navigate>{{ $order->customer_name }}</flux:link>
+                @else
+                    {{ $order->customer_name }}
+                @endif
+                @if ($order->ic_number) · {{ __('IC') }} {{ $order->ic_number }}@endif
+            </flux:text>
             <flux:text>{{ $order->contact_no ?? '—' }}@if ($order->email) · {{ $order->email }}@endif</flux:text>
             <flux:text class="whitespace-pre-line">{{ $order->outlet_address ?? '—' }}</flux:text>
         </flux:card>
         <flux:card class="space-y-1">
             <flux:heading size="sm">{{ __('Sign-off') }}</flux:heading>
-            <flux:text>{{ __('Order taken by') }}: {{ $order->salesPerson->name ?? '—' }}</flux:text>
+            <flux:text>{{ __('Order taken by') }}: {{ $order->salesPerson->name ?? '—' }}@if ($order->salesPerson?->phone) · {{ $order->salesPerson->phone }}@endif</flux:text>
             <flux:text>{{ __('Approved by') }}: {{ $order->approver ? $order->approver->name.' · '.$order->approved_at?->format('d M Y') : '—' }}</flux:text>
             <flux:text>{{ __('Confirmed by customer') }}: {{ $order->confirmed_by_name ? $order->confirmed_by_name.' · '.$order->confirmed_at?->format('d M Y') : '—' }}</flux:text>
             <flux:text>
@@ -231,7 +240,7 @@ new #[Title('TR form')] class extends Component {
             @forelse ($order->items as $item)
                 <flux:table.row :key="'i'.$item->id">
                     <flux:table.cell>{{ $item->description }}</flux:table.cell>
-                    <flux:table.cell>{{ $item->details ?? '' }}</flux:table.cell>
+                    <flux:table.cell>{{ collect([$item->model, $item->details])->filter()->join(' · ') }}</flux:table.cell>
                     <flux:table.cell align="end">{{ $item->quantity }}</flux:table.cell>
                     <flux:table.cell align="end">{{ number_format((float) $item->unit_price, 2) }}</flux:table.cell>
                     <flux:table.cell align="end">{{ number_format((float) $item->total, 2) }}</flux:table.cell>
@@ -264,7 +273,7 @@ new #[Title('TR form')] class extends Component {
     @endif
 
     <flux:card class="space-y-3">
-        <flux:heading size="sm">{{ __('Signed copy and receipts') }}</flux:heading>
+        <flux:heading size="sm">{{ __('Quotation, receipts and signed copy') }}</flux:heading>
         @if ($order->files->isNotEmpty())
             <div class="flex flex-wrap gap-2">
                 @foreach ($order->files as $file)
@@ -274,7 +283,8 @@ new #[Title('TR form')] class extends Component {
                         @else
                             <flux:icon.document class="size-4" />
                         @endif
-                        {{ \Illuminate\Support\Str::limit($file->original_name, 32) }}
+                        <span class="font-medium">{{ $file->kindLabel() }}</span>
+                        {{ \Illuminate\Support\Str::limit($file->original_name, 28) }}
                     </a>
                 @endforeach
             </div>
@@ -284,7 +294,12 @@ new #[Title('TR form')] class extends Component {
         @can('sales.manage')
             @if ($order->status !== \App\Enums\SalesOrderStatus::Cancelled)
                 <form wire:submit="upload" class="flex flex-wrap items-center gap-2">
-                    <input type="file" wire:model="files" multiple accept="image/*,.pdf"
+                    <flux:select wire:model.live="fileKind" class="w-44">
+                        @foreach (\App\Models\SalesOrder::FILE_KINDS as $value => $label)
+                            <flux:select.option :value="$value">{{ $label }}</flux:select.option>
+                        @endforeach
+                    </flux:select>
+                    <input type="file" wire:model="files" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx"
                         class="block text-sm file:me-3 file:rounded-md file:border-0 file:bg-zinc-100 file:px-3 file:py-2 file:text-sm dark:file:bg-zinc-700" />
                     <flux:button size="sm" type="submit" wire:loading.attr="disabled" wire:target="files,upload">{{ __('Upload') }}</flux:button>
                     @error('files') <flux:text size="sm" class="text-red-600">{{ $message }}</flux:text> @enderror

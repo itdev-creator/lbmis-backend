@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PriceItem;
 use App\Models\SalesOrder;
 use Illuminate\Contracts\View\View;
 
@@ -15,7 +16,7 @@ class SalesOrderPrintController extends Controller
         $salesOrder->loadMissing(['company', 'items', 'salesPerson', 'approver']);
 
         // The printed rows of the paper form, with this order's figures filled in, then any other items.
-        $standard = (array) config('lbmis.sales.standard_items', []);
+        $standard = PriceItem::query()->where('is_active', true)->orderBy('sort')->orderBy('id')->pluck('description')->all();
         $byDescription = $salesOrder->items->keyBy('description');
         $rows = [];
         foreach ($standard as $description) {

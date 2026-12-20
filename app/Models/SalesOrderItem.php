@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $unit_price
  * @property string $total
  */
-#[Fillable(['sales_order_id', 'sort', 'description', 'details', 'quantity', 'unit_price', 'total'])]
+#[Fillable(['sales_order_id', 'sort', 'description', 'model', 'details', 'quantity', 'unit_price', 'total'])]
 class SalesOrderItem extends Model
 {
     protected function casts(): array

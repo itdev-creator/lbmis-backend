@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Models\Franchisee;
 use App\Models\Outlet;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -45,33 +44,21 @@ class UserManagementTest extends TestCase
         $this->assertEqualsCanonicalizing($outlets->pluck('id')->all(), $user->assignedOutlets()->pluck('outlets.id')->all());
     }
 
-    public function test_franchise_owner_needs_a_franchisee_company(): void
+    public function test_customer_logins_are_not_managed_on_the_users_page(): void
     {
+        $customer = User::factory()->franchiseOwner()->create(['name' => 'Customer Person']);
+
         Livewire::actingAs($this->admin)->test('pages::admin.users')
+            ->assertDontSee('Customer Person')
             ->call('create')
             ->set('name', 'Owner')
             ->set('email', 'owner@example.com')
             ->set('role', 'franchise-owner')
             ->set('password', 'a-Strong-password-123')
             ->call('save')
-            ->assertHasErrors(['franchisee_id']);
-    }
+            ->assertHasErrors(['role']);
 
-    public function test_changing_role_clears_franchisee_and_outlets(): void
-    {
-        $franchisee = Franchisee::factory()->create();
-        $user = User::factory()->franchiseOwner($franchisee)->create();
-
-        Livewire::actingAs($this->admin)->test('pages::admin.users')
-            ->call('edit', $user->id)
-            ->set('role', 'manager')
-            ->call('save')
-            ->assertHasNoErrors();
-
-        $user->refresh();
-        $this->assertTrue($user->hasRole('manager'));
-        $this->assertFalse($user->hasRole('franchise-owner'));
-        $this->assertNull($user->franchisee_id);
+        $this->assertTrue($customer->fresh()?->hasRole('franchise-owner'));
     }
 
     public function test_admin_cannot_demote_or_deactivate_themselves(): void

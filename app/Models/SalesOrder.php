@@ -29,13 +29,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'sales_company_id', 'tr_no', 'status', 'order_date', 'received_from', 'payment_method',
     'payment_reference', 'amount_received', 'quotation_ref', 'gross_total', 'sst_rate', 'sst_amount',
     'grand_total', 'customer_name', 'ic_number', 'contact_no', 'email', 'outlet_address',
-    'franchisee_id', 'outlet_id', 'sales_person_id', 'created_by', 'submitted_at', 'approved_by',
+    'franchisee_id', 'customer_id', 'outlet_id', 'sales_person_id', 'created_by', 'submitted_at', 'approved_by',
     'approved_at', 'confirmed_by_name', 'confirmed_at', 'return_reason', 'notes',
 ])]
 class SalesOrder extends Model
 {
     /** @use HasFactory<SalesOrderFactory> */
     use HasFactory;
+
+    public const FILE_KINDS = [
+        'receipt' => 'Payment receipt',
+        'quotation' => 'Quotation',
+        'signed_copy' => 'Signed copy',
+    ];
 
     public const PAYMENT_METHODS = [
         'cheque' => 'Bank cheque',
@@ -90,6 +96,14 @@ class SalesOrder extends Model
     public function franchisee(): BelongsTo
     {
         return $this->belongsTo(Franchisee::class);
+    }
+
+    /**
+     * @return BelongsTo<Customer, $this>
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     /**

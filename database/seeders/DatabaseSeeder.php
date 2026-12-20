@@ -32,7 +32,7 @@ class DatabaseSeeder extends Seeder
         }
 
         Artisan::call('lbmis:sync-permissions');
-        $this->call([DepartmentSeeder::class, OpeningTemplateSeeder::class, SalesCompanySeeder::class]);
+        $this->call([DepartmentSeeder::class, OpeningTemplateSeeder::class, SalesCompanySeeder::class, PriceListSeeder::class]);
 
         $brand = Brand::query()->firstOrCreate(['name' => 'LaundryBar']);
 

@@ -1,6 +1,6 @@
 <x-layouts::auth :title="__('Log in')">
     <div class="flex flex-col gap-6">
-        <x-auth-header :title="__('Log in to your account')" :description="__('Enter your email (or SSM no. for franchise owners) and password')" />
+        <x-auth-header :title="__('Log in to your account')" :description="__('Enter your email and password below to log in')" />
 
         <!-- Session Status -->
         <x-auth-session-status class="text-center" :status="session('status')" />
@@ -10,15 +10,15 @@
         <form method="POST" action="{{ route('login.store') }}" class="flex flex-col gap-6">
             @csrf
 
-            <!-- Email address or SSM no. (franchise owners) -->
+            <!-- Email Address -->
             <flux:input
                 name="email"
-                :label="__('Email or SSM no.')"
+                :label="__('Email address')"
                 :value="old('email')"
-                type="text"
+                type="email"
                 required
                 autofocus
-                autocomplete="username"
+                autocomplete="email"
                 placeholder="email@example.com"
             />
 
@@ -51,5 +51,9 @@
             </div>
         </form>
 
+        <div class="text-center text-sm text-zinc-600 dark:text-zinc-400">
+            {{ __('New franchise customer?') }}
+            <flux:link :href="route('customer.register')" wire:navigate>{{ __('Sign up') }}</flux:link>
+        </div>
     </div>
 </x-layouts::auth>

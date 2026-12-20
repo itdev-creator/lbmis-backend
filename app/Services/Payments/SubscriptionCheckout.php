@@ -28,7 +28,8 @@ class SubscriptionCheckout
      */
     public function start(User $owner, Plan $plan): ?CheckoutRedirect
     {
-        $franchisee = $owner->franchisee;
+        // The company the customer is working on, and only if they are verified for it.
+        $franchisee = in_array((int) $owner->franchisee_id, $owner->franchiseeIds(), true) ? $owner->franchisee : null;
 
         if ($franchisee === null || ! $plan->is_active) {
             throw new GkashException('This plan cannot be bought for this account.');

@@ -23,7 +23,7 @@ new #[Title('Payment')] class extends Component {
 
         // Only the paying company's users, or staff who may see all payments.
         abort_if($payment === null, 404);
-        abort_unless($user->can('payments.view') || ($user->franchisee_id !== null && $payment->franchisee_id === $user->franchisee_id), 404);
+        abort_unless($user->can('payments.view') || in_array((int) $payment->franchisee_id, $user->franchiseeIds(), true), 404);
 
         $this->payment = $payment;
     }
